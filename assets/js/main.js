@@ -182,7 +182,7 @@ window.UK = (() => {
   const canvas = $('band');
   const sg = { ...SIG.base };
   let target = SIG.base;
-  let ph1 = 0, ph2 = 0, ph3 = 0, px = 0, py = 0, tx = 0, ty = 0;
+  let ph1 = 0, ph2 = 0, ph3 = 0, px = 0, py = 0, tx = 0, ty = 0, drift = 0;
   const lens = { x: 0, y: 0, tx: 0, ty: 0, s: 0, ts: 0 };
   let t0 = 0, last = 0, raf = 0, onScreen = true, colours = null;
 
@@ -218,7 +218,7 @@ window.UK = (() => {
         x.globalAlpha = Math.min(1, colours.k * (dir > 0 ? 1 : .55) * (.36 + .3 * ((k % 3) / 2)));
         x.beginPath();
         for (let X = 0; X <= reach + step; X += step) {
-          const u = (X / w) * tau;
+          const u = (X / w) * tau + drift;
           const env = 1 - s.e + s.e * Math.cos(s.n3 * u + ph3 + kk * .05);
           let y = cy + amp * (1 + py * .1) * env *
             (s.a1 * Math.sin(s.n1 * u + ph1 + px * .9 + kk * s.d1) + s.a2 * Math.sin(s.n2 * u - ph2 + kk * s.d2)) / (s.a1 + s.a2);
@@ -252,7 +252,12 @@ window.UK = (() => {
     lens.x += (lens.tx - lens.x) * e; lens.y += (lens.ty - lens.y) * e;
     lens.s += (lens.ts - lens.s) * Math.min(1, dt * 5);
     if (Math.abs(lens.ts - lens.s) > .005 || Math.abs(lens.tx - lens.x) > .5) moving = true;
-    if (!reduced()) { ph1 += dt * .16; ph2 += dt * .11; ph3 += dt * .05; }
+    // The whole engraving travels right to left at a steady pace, and slowly re-weaves itself
+    if (!reduced()) {
+      const w = canvas.clientWidth || 1200;
+      drift += dt * (46 / w) * Math.PI * 2;
+      ph1 += dt * .05; ph2 -= dt * .035; ph3 += dt * .02;
+    }
     draw(now);
     if (onScreen && current === 'projects' && !document.hidden && (!reduced() || moving)) raf = requestAnimationFrame(frame);
   }
