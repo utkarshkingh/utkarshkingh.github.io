@@ -247,21 +247,27 @@
   // Walk-forward paper trading: the agent runs once per day on the data it had then.
   // Long only (cash equities). Entry at market on a bullish call with 50%+ confidence,
   // then a take-profit at the nearest resistance and a stop-loss; exit early on a bearish call.
-  function paperTrade(bars, from, capital = 1000000) {
-    const orders = [], trades = [];
-    let pos = null, last = null;
+  // Returns every order, closed trade and a per-day log of what the agent saw and did.
+  function paperTrade(bars, from, capital = 100000) {
+    const orders = [], trades = [], days = [];
+    let pos = null, last = null, cash = capital;
+    const snap = p => (p ? { i: p.i, entry: p.entry, target: p.target, stop: p.stop, qty: p.qty } : null);
     for (let t = from; t < bars.length; t++) {
-      const hist = bars.slice(0, t + 1), bar = bars[t];
+      const hist = bars.slice(0, t + 1), bar = bars[t], acts = [];
       if (pos && t > pos.i) {
         let exit = null;
         if (bar.l <= pos.stop) exit = { px: Math.min(pos.stop, bar.o), why: 'stop' };
         else if (bar.h >= pos.target) exit = { px: Math.max(pos.target, bar.o), why: 'target' };
         if (exit) {
+          const filled = exit.why === 'target' ? pos.oTarget : pos.oStop;
           pos.oTarget.status = exit.why === 'target' ? 'Filled' : 'Cancelled';
           pos.oStop.status = exit.why === 'stop' ? 'Filled' : 'Cancelled';
-          (exit.why === 'target' ? pos.oTarget : pos.oStop).px = exit.px;
+          filled.px = exit.px;
           pos.oTarget.t = t; pos.oStop.t = t;
-          trades.push({ ...pos, exit: exit.px, exitT: t, why: exit.why, ret: exit.px / pos.entry - 1 });
+          cash += pos.qty * exit.px;
+          const tr = { ...pos, exit: exit.px, exitT: t, why: exit.why, ret: exit.px / pos.entry - 1, pnl: pos.qty * (exit.px - pos.entry) };
+          trades.push(tr);
+          acts.push({ kind: exit.why, order: filled, trade: tr });
           pos = null;
         }
       }
@@ -270,21 +276,29 @@
       if (pos && e.overall === 'bearish') {
         pos.oTarget.status = 'Cancelled'; pos.oStop.status = 'Cancelled';
         pos.oTarget.t = t; pos.oStop.t = t;
-        orders.push({ t, side: 'Sell', type: 'Market', qty: pos.qty, px: bar.c, status: 'Filled' });
-        trades.push({ ...pos, exit: bar.c, exitT: t, why: 'signal', ret: bar.c / pos.entry - 1 });
+        const o = { t, side: 'Sell', type: 'Market', qty: pos.qty, px: bar.c, status: 'Filled' };
+        orders.push(o);
+        cash += pos.qty * bar.c;
+        const tr = { ...pos, exit: bar.c, exitT: t, why: 'signal', ret: bar.c / pos.entry - 1, pnl: pos.qty * (bar.c - pos.entry) };
+        trades.push(tr);
+        acts.push({ kind: 'sell', order: o, trade: tr });
         pos = null;
       } else if (!pos && e.overall === 'bullish' && e.confidence >= 50) {
-        const lv = levels(hist), sz = sizing(hist, capital), entry = bar.c;
+        const lv = levels(hist), sz = sizing(hist, cash), entry = bar.c;
         const target = lv.res.find(v => v > entry * 1.01) || (lv.r2 > entry * 1.01 ? lv.r2 : entry * (1 + sz.stopPct));
         const stop = entry * (1 - sz.stopPct);
-        orders.push({ t, side: 'Buy', type: 'Market', qty: sz.qty, px: entry, status: 'Filled' });
+        const o = { t, side: 'Buy', type: 'Market', qty: sz.qty, px: entry, status: 'Filled' };
+        orders.push(o);
         const oTarget = { t, side: 'Sell', type: 'Take profit', qty: sz.qty, px: target, status: 'Open' };
         const oStop = { t, side: 'Sell', type: 'Stop-loss', qty: sz.qty, px: stop, status: 'Open' };
         orders.push(oTarget, oStop);
+        cash -= sz.qty * entry;
         pos = { i: t, entry, target, stop, qty: sz.qty, oTarget, oStop };
+        acts.push({ kind: 'buy', order: o, pos: snap(pos) });
       }
+      days.push({ t, e, signals: a.signals, risk: a.risk, acts, pos: snap(pos), equity: cash + (pos ? pos.qty * bar.c : 0) });
     }
-    return { orders, trades, pos, last };
+    return { orders, trades, pos, last, days, capital };
   }
 
   g.TA = { analyse, ensemble, simulate, levels, sizing, paperTrade, WEIGHTS, rng };

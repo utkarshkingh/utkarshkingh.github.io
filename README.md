@@ -3,7 +3,7 @@
 Personal site for Utkarsh Singh: **Projects** (default), **Resume** and **Contact** pages, with live in-browser demos:
 
 - **Real-time fraud detection**: the Kafka → Spark + XGBoost → alerts pipeline with Airflow and MLflow retraining, a simulated load of about a million payments a second, latest alerts and an adjustable alert threshold.
-- **Agentic trading bot**: candlestick chart with the agent's paper trades, target and stop-loss; the repo's five strategies, price levels, stop-loss and position sizing ported to JavaScript.
+- **Agentic trading bot**: the agent loop replayed day by day (get prices, run five strategies, decide, place the order) with candlesticks, buy and sell markers, target and stop-loss, order tickets and an order book in euros; the repo's strategies, price levels, stop-loss and position sizing ported to JavaScript.
 - **Diagram to code**: a scan "reads" a BPMN diagram and writes the process code, with two-way highlighting between shapes and lines.
 
 No framework, no build step, no tracking. Fonts are self-hosted, so the page makes no third-party requests.
@@ -39,11 +39,7 @@ assets/og.png           link preview image
 
 ## Resume marks
 
-Each organisation on the Resume page shows a seal with its initials. To show an official logo instead, put the image in `assets/logos/` and add `data-logo` to that entry's mark in `index.html`, for example:
-
-```html
-<span class="cv-mark" data-mono="RB" data-sig="0" data-logo="assets/logos/roland-berger.svg"></span>
-```
+Each organisation on the Resume page shows its logo from `assets/logos/` (file names in `assets/logos/README.txt`). If a file is missing, that entry shows a seal with the organisation's initials instead.
 
 ## Credits
 

@@ -32,7 +32,6 @@
   <symbol id="i-registry" viewBox="0 0 24 24"><path d="m3.5 7 8.5-4.2L20.5 7v10L12 21.2 3.5 17Z"/><path d="m3.5 7 8.5 4.2L20.5 7M12 11.2v10"/></symbol>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
-<div class="cursor" id="cursor" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <div class="wrap nav-in">
@@ -156,37 +155,47 @@
           </div>
           <div class="ctl">
             <button class="btn" id="tr-new" type="button">New market</button>
-            <button class="btn primary" id="tr-run" type="button">Run the agent</button>
+            <button class="btn" id="tr-skip" type="button">Skip to today</button>
+            <button class="btn primary" id="tr-play" type="button" aria-pressed="false">Pause</button>
           </div>
         </div>
         <div class="tr-grid">
-          <div class="tr-left">
+          <div class="tr-chartbox">
             <div class="legend tr-legend"><span><i style="--k:var(--blue)"></i>Up day</span><span><i style="--k:var(--rose)"></i>Down day</span><span><i class="ln" style="--k:var(--ink-2)"></i>21-day average</span><span><i class="tri up"></i>Buy</span><span><i class="tri dn"></i>Sell</span></div>
             <div class="fig chart" id="tr-chart"><svg id="tr-svg" role="img" aria-label="Six months of simulated daily prices with the agent's trades"></svg><div class="tip" id="tr-tip"></div></div>
+          </div>
+          <div class="tr-book">
+            <div class="pf">
+              <p><span>Portfolio</span><b id="tr-eq">€100,000</b><small id="tr-ret" class="up">+0.0%</small></p>
+              <p><span>Trades</span><b id="tr-mkt">None closed yet</b></p>
+              <p><span>Holding</span><b id="tr-hold">Cash only</b></p>
+            </div>
             <div class="orders">
-              <h3>Orders <span id="tr-summary"></span></h3>
+              <h3>Orders placed by the agent</h3>
               <table class="blotter">
-                <thead><tr><th scope="col">When</th><th scope="col">Order</th><th scope="col" class="r c-sh">Shares</th><th scope="col" class="r">Price</th><th scope="col">Status</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Order</th><th scope="col" class="r c-sh">Shares</th><th scope="col" class="r">Price</th><th scope="col" class="r c-val">Value</th><th scope="col">Status</th></tr></thead>
                 <tbody id="tr-orders"></tbody>
               </table>
             </div>
           </div>
-          <div class="tr-panel">
-            <p class="kicker">Today’s decision</p>
-            <div class="verdict" aria-live="polite"><b id="tr-dec" class="neutral">Wait</b><span id="tr-conf"></span></div>
-            <div class="levels" id="tr-levels"></div>
-            <h3 class="how">How the agent decided</h3>
+          <div class="tr-panel agent" aria-live="off">
+            <div class="ag-head">
+              <p class="ag-t"><svg id="tr-loop" class="loop" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>Agent loop</p>
+              <p class="ag-day" id="tr-day"></p>
+            </div>
+            <div class="ag-prog" aria-hidden="true"><i id="tr-prog"></i></div>
             <ol class="steps" id="tr-steps">
-              <li data-s="0"><span class="st"></span><div><b>Read the prices</b><code>get_historical_ohlcv</code><p class="sub">One year of daily candles</p></div></li>
-              <li data-s="1"><span class="st"></span><div><b>Ran five strategies</b><code>compute_technical_analysis</code>
-                <ul class="algos" id="tr-algos"></ul></div></li>
-              <li data-s="2"><span class="st"></span><div><b>Checked the risk</b><code>compute_risk_metrics</code><p class="sub" id="tr-risk"></p></div></li>
-              <li data-s="3"><span class="st"></span><div><b>Managed the orders</b><code>place_order</code><p class="sub" id="tr-order"></p></div></li>
+              <li><span class="st"></span><div><b>Get the prices</b><code>get_historical_ohlcv</code><p class="sub" id="tr-s1"></p></div></li>
+              <li><span class="st"></span><div><b>Run five strategies</b><code>compute_technical_analysis</code><ul class="algos" id="tr-algos"></ul></div></li>
+              <li><span class="st"></span><div><b>Decide</b><code>compute_risk_metrics</code><p class="sub" id="tr-s3"></p></div></li>
+              <li><span class="st"></span><div><b>Place the order</b><code>place_order</code><p class="sub" id="tr-s4"></p></div></li>
             </ol>
+            <div class="rec" id="tr-rec"><p class="kicker">Recommendation</p><p class="verdict"><b id="tr-dec" class="neutral">Wait</b></p></div>
+            <div class="ticket" id="tr-ticket" role="status"></div>
           </div>
         </div>
       </div>
-      <p class="cap">Paper trading on simulated prices, re-running the agent every day. Strategies, price levels, stop-loss and position size follow the rules in the repo. Not financial advice.</p>
+      <p class="cap">The agent re-runs every trading day on simulated prices, paper trading €100,000. Strategies, price levels, stop-loss and position size follow the rules in the repo; the real app sends orders to the broker through Kite MCP. Not financial advice.</p>
     </div>
   </section>
 
@@ -267,31 +276,30 @@
 
     <div class="cv-block">
       <h2>Experience</h2>
-      <div class="cv-axis" aria-hidden="true"><span></span><span class="ticks" id="cv-ticks"></span><span></span></div>
       <ol class="cv-list">
         <li class="cv-row now" data-from="2026-08" data-to="now">
-          <span class="cv-mark" data-mono="RB" data-sig="0"></span>
+          <span class="cv-yr">2026</span>
+          <span class="cv-mark" data-mono="RB" data-sig="0" data-logo="assets/logos/roland-berger.png"></span>
           <div class="cv-who"><h3>Roland Berger</h3><p>AI Engineer, internship</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">Aug 2026 – present<span>Munich</span></p>
+          <p class="cv-when">Aug 2026 – present<span><span class="cv-dur"></span>Munich</span></p>
         </li>
         <li class="cv-row" data-from="2025-12" data-to="2026-07">
-          <span class="cv-mark" data-mono="S" data-sig="1"></span>
+          <span class="cv-yr">2025</span>
+          <span class="cv-mark" data-mono="S" data-sig="1" data-logo="assets/logos/siemens.png"></span>
           <div class="cv-who"><h3>Siemens AG</h3><p>AI Software Engineer, working student</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">Dec 2025 – Jul 2026<span>Erlangen</span></p>
+          <p class="cv-when">Dec 2025 – Jul 2026<span><span class="cv-dur"></span>Erlangen</span></p>
         </li>
         <li class="cv-row" data-from="2024-05" data-to="2025-11">
-          <span class="cv-mark" data-mono="SH" data-sig="2"></span>
+          <span class="cv-yr">2024</span>
+          <span class="cv-mark" data-mono="SH" data-sig="2" data-logo="assets/logos/siemens-healthineers.png"></span>
           <div class="cv-who"><h3>Siemens Healthineers</h3><p>Software Engineering, working student</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">May 2024 – Nov 2025<span>Forchheim</span></p>
+          <p class="cv-when">May 2024 – Nov 2025<span><span class="cv-dur"></span>Forchheim</span></p>
         </li>
         <li class="cv-row" data-from="2020-12" data-to="2022-09">
-          <span class="cv-mark" data-mono="JSW" data-sig="3"></span>
+          <span class="cv-yr">2020</span>
+          <span class="cv-mark" data-mono="JSW" data-sig="3" data-logo="assets/logos/jsw-group.png"></span>
           <div class="cv-who"><h3>JSW Group</h3><p>Assistant Manager, Projects and Business Intelligence</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">Dec 2020 – Sep 2022<span>Mumbai</span></p>
+          <p class="cv-when">Dec 2020 – Sep 2022<span><span class="cv-dur"></span>Mumbai</span></p>
         </li>
       </ol>
     </div>
@@ -299,17 +307,17 @@
     <div class="cv-block">
       <h2>Education</h2>
       <ol class="cv-list">
-        <li class="cv-row edu" data-from="2022-10" data-to="2026-07">
-          <span class="cv-mark" data-mono="FAU" data-sig="4"></span>
+        <li class="cv-row" data-from="2022-10" data-to="2026-07">
+          <span class="cv-yr">2022</span>
+          <span class="cv-mark" data-mono="FAU" data-sig="4" data-logo="assets/logos/fau.png"></span>
           <div class="cv-who"><h3>Friedrich-Alexander-Universität Erlangen-Nürnberg</h3><p>MSc Computational Engineering, Computer Science</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">Oct 2022 – Jul 2026<span>Erlangen</span></p>
+          <p class="cv-when">Oct 2022 – Jul 2026<span><span class="cv-dur"></span>Erlangen</span></p>
         </li>
-        <li class="cv-row edu" data-from="2016-08" data-to="2020-10">
-          <span class="cv-mark" data-mono="KJS" data-sig="5"></span>
+        <li class="cv-row" data-from="2016-08" data-to="2020-10">
+          <span class="cv-yr">2016</span>
+          <span class="cv-mark" data-mono="KJS" data-sig="5" data-logo="assets/logos/kj-somaiya.png"></span>
           <div class="cv-who"><h3>K. J. Somaiya College of Engineering</h3><p>BTech Mechanical Engineering</p></div>
-          <span class="cv-bar" aria-hidden="true"><i></i></span>
-          <p class="cv-when">Aug 2016 – Oct 2020<span>Mumbai</span></p>
+          <p class="cv-when">Aug 2016 – Oct 2020<span><span class="cv-dur"></span>Mumbai</span></p>
         </li>
       </ol>
     </div>

@@ -1,4 +1,4 @@
-/* Shared helpers, pages, the guilloche band, the cursor loupe, seals and the resume. */
+/* Shared helpers, pages, the guilloche band, seals and the resume. */
 window.UK = (() => {
   'use strict';
   const root = document.documentElement;
@@ -121,32 +121,53 @@ window.UK = (() => {
     tId = setTimeout(() => { toast.textContent = ''; }, 2400);
   });
 
-  /* ---------- Cursor loupe ---------- */
-  const cur = $('cursor');
+  /* ---------- Pixel cursor with a fading pixel trail ---------- */
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
-  const mouse = { x: -200, y: -200, rx: -200, ry: -200, raf: 0, live: false };
-  const bandBox = $('band-box');
-  function moveCursor() {
-    mouse.raf = 0;
-    const k = reduced() ? 1 : .2;
-    mouse.rx += (mouse.x - mouse.rx) * k;
-    mouse.ry += (mouse.y - mouse.ry) * k;
-    cur.style.transform = `translate3d(${mouse.rx}px, ${mouse.ry}px, 0)`;
-    if (Math.abs(mouse.x - mouse.rx) + Math.abs(mouse.y - mouse.ry) > .3) mouse.raf = requestAnimationFrame(moveCursor);
-  }
+  const sprite = (rows, s = 2) => {
+    let r = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '#') r += `<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}" fill="#1b2230"/>`;
+      if (ch === '.') r += `<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}" fill="#ffffff"/>`;
+    }));
+    const w = Math.max(...rows.map(x => x.length)) * s, h = rows.length * s;
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' shape-rendering='crispEdges'>${r}</svg>`)}")`;
+  };
+  const ARROW = ['#', '##', '#.#', '#..#', '#...#', '#....#', '#.....#', '#......#', '#.......#', '#........#', '#.....#####', '#..#..#', '#.# #..#', '##  #..#', '#    #..#', '      ##'];
+  const HAND = ['    ##', '   #..#', '   #..#', '   #..#', '   #..###', '   #..#..##', '   #..#..#.#', '## #..#..#..#', '#..#........#', '#...........#', ' #..........#', ' #.........#', '  #........#', '  #.......#', '   #......#', '   ########'];
   if (fine.matches) {
+    const root = document.documentElement;
+    root.style.setProperty('--cur-arrow', `${sprite(ARROW)} 0 0, default`);
+    root.style.setProperty('--cur-hand', `${sprite(HAND)} 8 0, pointer`);
+    root.classList.add('pix');
+    const tc = document.createElement('canvas');
+    tc.className = 'trail';
+    tc.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(tc);
+    const pts = [];
+    let traf = 0, tcol = css('--blue');
+    onTheme(() => { tcol = css('--blue'); });
+    const G = 4, LIFE = 450;
+    const draw = now => {
+      traf = 0;
+      const { x, w, h } = fit(tc);
+      x.clearRect(0, 0, w, h);
+      while (pts.length && now - pts[0].t > LIFE) pts.shift();
+      x.fillStyle = tcol;
+      for (const p of pts) { x.globalAlpha = (1 - (now - p.t) / LIFE) * .8; x.fillRect(p.x, p.y, G, G); }
+      x.globalAlpha = 1;
+      if (pts.length) traf = requestAnimationFrame(draw);
+    };
+    let lx = -1, ly = -1;
     document.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
-      mouse.x = e.clientX; mouse.y = e.clientY;
-      if (!mouse.live) { mouse.rx = mouse.x; mouse.ry = mouse.y; mouse.live = true; cur.classList.add('on'); }
-      const t = e.target;
-      const hot = t.closest && t.closest('a, button, input, label, .pill, .el, .flow, .ln[data-ref], .nd, .dist');
-      cur.classList.toggle('hover', !!hot && !t.closest('#band-box'));
-      cur.classList.toggle('loupe', !!(t.closest && t.closest('#band-box')));
-      if (!mouse.raf) mouse.raf = requestAnimationFrame(moveCursor);
+      if (e.pointerType !== 'mouse' || reduced()) return;
+      if (e.target.closest && e.target.closest('#band-box, input, textarea, .dist')) return;
+      const x = Math.round(e.clientX / G) * G + 6, y = Math.round(e.clientY / G) * G + 10;
+      if (x === lx && y === ly) return;
+      lx = x; ly = y;
+      pts.push({ x, y, t: performance.now() });
+      if (pts.length > 60) pts.shift();
+      if (!traf) traf = requestAnimationFrame(draw);
     }, { passive: true });
-    document.addEventListener('pointerleave', () => { cur.classList.remove('on'); mouse.live = false; });
-    window.addEventListener('blur', () => { cur.classList.remove('on'); mouse.live = false; });
   }
 
   /* ---------- Guilloche band ---------- */
@@ -319,26 +340,20 @@ window.UK = (() => {
   }
   if (document.fonts) document.fonts.ready.then(() => { if (!raf) draw(performance.now()); });
 
-  /* ---------- Resume: marks and time bars ---------- */
-  // Each organisation gets its own seal, engraved with its initials. To use an official
-  // logo instead, add data-logo="assets/logos/<file>" to its .cv-mark element.
+  /* ---------- Resume: logos or seals, and durations ---------- */
+  // Each entry shows its organisation's logo when the file named in data-logo exists
+  // (assets/logos/<name>.png). Until then it shows a seal engraved with the initials.
   const MARKS = [
     { p1: 7, p2: 14, a: .6, b: .4, d: .22 }, { p1: 6, p2: 12, a: .5, b: .5, d: .3 },
     { p1: 9, p2: 9, a: .55, b: .45, d: .26 }, { p1: 5, p2: 10, a: .65, b: .35, d: .2 },
     { p1: 8, p2: 16, a: .5, b: .5, d: .24 }, { p1: 6, p2: 18, a: .6, b: .4, d: .18 },
   ];
   const NS = 'http://www.w3.org/2000/svg';
-  document.querySelectorAll('.cv-mark').forEach(m => {
-    if (m.dataset.logo) {
-      const img = new Image();
-      img.alt = '';
-      img.src = m.dataset.logo;
-      m.appendChild(img);
-      return;
-    }
+  const seal = m => {
     const q = MARKS[+m.dataset.sig % MARKS.length], S = 52, cx = S / 2, R = S / 2 - 1;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    svg.setAttribute('aria-hidden', 'true');
     const d = rosette(cx, R, q, 9, 1, false).map(pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z').join('');
     const mono = m.dataset.mono;
     svg.innerHTML =
@@ -348,28 +363,37 @@ window.UK = (() => {
       `<text x="${cx}" y="${cx}" text-anchor="middle" dominant-baseline="central" fill="var(--ink)" ` +
       `style="font: 650 ${mono.length > 2 ? 9.5 : 12}px var(--sans); font-stretch: 112%; letter-spacing: .02em"></text>`;
     svg.querySelector('text').textContent = mono;
-    m.appendChild(svg);
-  });
+    m.replaceChildren(svg);
+  };
+  const marks = [...document.querySelectorAll('.cv-mark')];
+  marks.forEach(seal);
+  let logosAsked = false;
+  const loadLogos = () => {
+    if (logosAsked) return;
+    logosAsked = true;
+    marks.forEach(m => {
+      if (!m.dataset.logo) return;
+      const img = new Image();
+      img.alt = '';
+      img.decoding = 'async';
+      img.onload = () => { m.replaceChildren(img); m.classList.add('logo'); };
+      img.src = m.dataset.logo;
+    });
+  };
+  if (current === 'resume') loadLogos();
+  window.addEventListener('viewchange', e => { if (e.detail === 'resume') loadLogos(); });
 
-  const START = 2016, END = 2027;
-  const pos = s => {
-    if (s === 'now') { const d = new Date(); return d.getFullYear() + d.getMonth() / 12; }
+  const months = s => {
+    if (s === 'now') { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); }
     const [y, mo] = s.split('-').map(Number);
-    return y + (mo - 1) / 12;
+    return y * 12 + mo - 1;
   };
   document.querySelectorAll('.cv-row').forEach(r => {
-    const a = (pos(r.dataset.from) - START) / (END - START), b = (pos(r.dataset.to) - START) / (END - START);
-    const i = r.querySelector('.cv-bar i');
-    i.style.setProperty('--a', `${(a * 100).toFixed(2)}%`);
-    i.style.setProperty('--w', `${(Math.max(.012, b - a) * 100).toFixed(2)}%`);
+    const n = months(r.dataset.to) - months(r.dataset.from) + 1, y = Math.floor(n / 12), m = n % 12;
+    const parts = [];
+    if (y) parts.push(`${y} yr${y > 1 ? 's' : ''}`);
+    if (m) parts.push(`${m} mo${m > 1 ? 's' : ''}`);
+    const el = r.querySelector('.cv-dur');
+    if (el) el.textContent = parts.join(' ');
   });
-  const ticks = $('cv-ticks');
-  if (ticks) {
-    for (let y = START; y <= END - 1; y += 2) {
-      const i = document.createElement('i');
-      i.textContent = y;
-      i.style.left = `${((y - START) / (END - START)) * 100}%`;
-      ticks.appendChild(i);
-    }
-  }
 }

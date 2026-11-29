@@ -1,6 +1,6 @@
 /* Agentic trading demo. Simulated daily candles; the repo's five strategies, price levels,
-   stop-loss and position sizing are computed live (ta-core.js). The agent is re-run every
-   day on the data it had then, and its paper orders are drawn on the chart. */
+   stop-loss and position sizing are computed live (ta-core.js). The agent loop is replayed
+   day by day: it gets the prices, runs the strategies, decides, and places or manages orders. */
 {
   'use strict';
   const { seen, onTheme, reduced } = window.UK;
@@ -12,223 +12,307 @@
     const used = new Set(['up']);
     const STRATS = [
       ['trend', 'Trend', 'EMA 8/21/55, ADX'],
-      ['momentum', 'Momentum', 'RSI, MACD, 1-month return'],
-      ['mean_reversion', 'Mean reversion', 'Bollinger bands, z-score'],
+      ['momentum', 'Momentum', 'RSI, MACD'],
+      ['mean_reversion', 'Mean reversion', 'Bollinger, z-score'],
       ['volatility', 'Volatility', 'Volatility regime'],
       ['statistical', 'Statistical', 'Hurst exponent'],
     ];
     const LABEL = { bullish: 'Bullish', neutral: 'Neutral', bearish: 'Bearish' };
-    const SHOWN = 120, FROM = 130, CAPITAL = 1000000;
-    const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const int = new Intl.NumberFormat('en-IN');
+    const SHOWN = 120, FROM = 130, CAPITAL = 100000;
+    const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+    const eur0 = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    const int = new Intl.NumberFormat('en-IE');
+    const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
     const pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
+    const signed = v => `${v >= 0 ? '+' : '−'}${eur.format(Math.abs(v))}`;
 
-    let regime = 'up', seed = FIRST.up, bars = [], res = null, runId = 0;
+    let regime = 'up', seed = FIRST.up, bars = [], res = null, dates = [], cur = 0, playing = !reduced(), visible = false;
     const svg = $('tr-svg'), tip = $('tr-tip'), chartBox = $('tr-chart');
-    const steps = [...$('tr-steps').children];
-    const algos = $('tr-algos'), runBtn = $('tr-run');
+    const steps = [...$('tr-steps').children], algos = $('tr-algos');
+    const playBtn = $('tr-play'), ticket = $('tr-ticket');
 
     algos.innerHTML = STRATS.map(([k, n, a]) => `<li><span>${n}<small>${a}</small></span><span class="sig neutral" data-k="${k}">Neutral</span></li>`).join('');
     const sigEls = [...algos.querySelectorAll('.sig')];
 
-    const ago = t => { const d = bars.length - 1 - t; return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`; };
-
-    function decision() {
-      const n = bars.length - 1, e = res.last.e;
-      const boughtToday = res.orders.some(o => o.t === n && o.side === 'Buy' && o.type === 'Market');
-      const soldToday = res.trades.some(t => t.exitT === n);
-      if (boughtToday) return ['Buy', 'buy'];
-      if (soldToday && !res.pos) return ['Sell', 'sell'];
-      if (res.pos) return ['Hold', 'hold'];
-      return [e.overall === 'bearish' ? 'Stay out' : 'Wait', 'neutral'];
-    }
-
-    function renderDecision() {
-      const [word, cls] = decision(), e = res.last.e, p = res.pos;
-      $('tr-dec').textContent = word;
-      $('tr-dec').className = cls;
-      $('tr-conf').textContent = `${LABEL[e.overall]} signal, ${e.confidence}% confidence`;
-      const lv = $('tr-levels');
-      if (p) {
-        lv.innerHTML =
-          `<div class="lv tg"><span>Target</span><b>${inr.format(p.target)}<small>${pct(p.target / p.entry - 1)}</small></b></div>` +
-          `<div class="lv sl"><span>Stop-loss</span><b>${inr.format(p.stop)}<small>${pct(p.stop / p.entry - 1)}</small></b></div>`;
-      } else {
-        lv.innerHTML = `<p class="lv note">No open position. The agent buys only on a bullish call with at least 50% confidence.</p>`;
+    // Trading days ending today (weekends skipped)
+    function tradingDates(n) {
+      const out = [], d = new Date();
+      d.setHours(12, 0, 0, 0);
+      while (out.length < n) {
+        if (d.getDay() !== 0 && d.getDay() !== 6) out.unshift(new Date(d));
+        d.setDate(d.getDate() - 1);
       }
+      return out;
     }
-    function renderSignals() {
-      const s = res.last.a.signals;
-      sigEls.forEach(el => { const v = s[el.dataset.k]; el.className = `sig ${v}`; el.textContent = LABEL[v]; });
-    }
-    function renderRisk() {
-      const r = res.last.a.risk;
-      $('tr-risk').textContent = `Worst expected daily loss ${Math.abs(r.var95 * 100).toFixed(1)}%, deepest drop ${Math.abs(r.mdd * 100).toFixed(0)}%`;
-    }
-    function renderOrderStep() {
-      const n = bars.length - 1, today = res.orders.filter(o => o.t === n && o.status !== 'Cancelled');
-      const buy = today.find(o => o.side === 'Buy'), sell = today.find(o => o.side === 'Sell' && o.status === 'Filled');
-      let txt;
-      if (buy) txt = `Bought ${int.format(buy.qty)} shares at market, with a take-profit and a stop-loss`;
-      else if (sell) txt = `Sold ${int.format(sell.qty)} shares`;
-      else if (res.pos) txt = 'No new order. Take-profit and stop-loss are working';
-      else txt = 'No order today';
-      $('tr-order').textContent = txt;
-    }
-    function renderOrders(flash) {
-      const rows = res.orders.filter(o => o.status !== 'Cancelled').slice().sort((a, b) => b.t - a.t).slice(0, 5);
-      $('tr-orders').innerHTML = rows.map((o, i) =>
-        `<tr${flash && o.t === bars.length - 1 ? ' class="new"' : ''}><td>${ago(o.t)}</td>` +
-        `<td><span class="${o.side.toLowerCase()}">${o.side}</span><span class="ty">${o.type}</span></td>` +
-        `<td class="r c-sh">${int.format(o.qty)}</td><td class="r">${inr.format(o.px)}</td>` +
-        `<td class="${o.status === 'Open' ? 'open' : ''}">${o.status === 'Open' ? 'Working' : 'Filled'}</td></tr>`).join('');
-      const n = res.trades.length, wins = res.trades.filter(t => t.ret > 0).length;
-      const net = res.trades.reduce((a, t) => a * (1 + t.ret), 1) - 1;
-      $('tr-summary').textContent = n ? `${n} closed trade${n > 1 ? 's' : ''}, ${wins} profitable, ${pct(net)} overall` : 'No closed trades yet';
-    }
-
-    /* Candlestick chart at real pixel size */
-    let geo = null;
-    function drawChart() {
-      const W = svg.clientWidth, H = svg.clientHeight;
-      if (!W || !H || !res) return;
-      const n = bars.length, s0 = n - SHOWN, view = bars.slice(s0);
-      const e21 = res.last.a.series.e21.slice(s0);
-      const p = res.pos;
-      const narrow = W < 520;
-      const gutter = narrow ? 70 : 92, pt = 14, pb = 22;
-      const plotW = W - gutter;
-      let hi = Math.max(...view.map(b => b.h)), lo = Math.min(...view.map(b => b.l));
-      if (p) { hi = Math.max(hi, p.target); lo = Math.min(lo, p.stop); }
-      const pad = (hi - lo) * .06; hi += pad; lo -= pad;
-      const slot = plotW / SHOWN, bw = Math.max(1, Math.min(7, slot * .62));
-      const X = i => (i + .5) * slot;
-      const Y = v => pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
-      let g = '';
-      // light grid
-      const span = hi - lo, raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw));
-      const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw);
-      for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
-        g += `<line x1="0" x2="${plotW}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-2)"/>` +
-          `<text x="4" y="${(Y(v) - 4).toFixed(1)}">${Math.round(v)}</text>`;
-      }
-      // position zones from entry to the right edge
-      if (p && p.i >= s0) {
-        const x0 = X(p.i - s0), x1 = plotW;
-        g += `<rect x="${x0}" y="${Y(p.target)}" width="${x1 - x0}" height="${Y(p.entry) - Y(p.target)}" fill="var(--blue-soft)"/>` +
-          `<rect x="${x0}" y="${Y(p.entry)}" width="${x1 - x0}" height="${Y(p.stop) - Y(p.entry)}" fill="var(--rose-soft)"/>`;
-      }
-      // candles
-      view.forEach((b, i) => {
-        const up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)';
-        const x = X(i), yo = Y(b.o), yc = Y(b.c);
-        g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>` +
-          `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}" opacity="${up ? .9 : .85}"/>`;
-      });
-      // 21-day average
-      g += `<path d="${e21.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.3" opacity=".75"/>`;
-      // level lines, with tags in the right gutter nudged apart so they never overlap
-      const tags = p
-        ? [[p.target, 'Target', 'var(--blue)', false], [p.entry, 'Entry', 'var(--ink-2)', true], [p.stop, 'Stop', 'var(--rose)', true]]
-        : [[view[view.length - 1].c, 'Last', 'var(--ink-2)', true]];
-      const xs = p && p.i >= s0 ? X(p.i - s0) : plotW - 1;
-      const ty = tags.map(t => Y(t[0]));
-      for (let k = 1; k < ty.length; k++) if (ty[k] - ty[k - 1] < 23) ty[k] = ty[k - 1] + 23;
-      tags.forEach(([v, label, fill, dash], k) => {
-        const y = Y(v), yy = ty[k];
-        if (p) g += `<line x1="${xs}" x2="${plotW}" y1="${y}" y2="${y}" stroke="${fill}" stroke-width="1.2"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
-        g += `<g class="tag"><path d="M${plotW},${y}L${plotW + 4},${yy}" stroke="${fill}"/><rect x="${plotW + 4}" y="${yy - 10}" width="${gutter - 6}" height="20" rx="3" fill="${fill}"/>` +
-          `<text x="${plotW + 10}" y="${yy + 4}">${label}${narrow ? '' : ' ' + inr.format(v)}</text></g>`;
-      });
-      // the agent's executed orders
-      res.orders.filter(o => o.status === 'Filled' && o.t >= s0).forEach(o => {
-        const i = o.t - s0, x = X(i), b = bars[o.t];
-        if (o.side === 'Buy') {
-          const y = Y(b.l) + 6;
-          g += `<path class="mk" data-t="${o.t}" d="M${x},${y}l5.5,9h-11z" fill="var(--blue)" stroke="var(--plate)" stroke-width="1"/>`;
-        } else {
-          const y = Y(b.h) - 6;
-          g += `<path class="mk" data-t="${o.t}" d="M${x},${y}l5.5,-9h-11z" fill="var(--rose)" stroke="var(--plate)" stroke-width="1"/>`;
-        }
-      });
-      g += `<text x="0" y="${H - 5}">6 months ago</text><text x="${plotW}" y="${H - 5}" text-anchor="end">Today</text>`;
-      g += `<g id="tr-x" opacity="0"><line y1="${pt}" y2="${H - pb}" stroke="var(--ink-3)" stroke-dasharray="2 3"/></g>`;
-      svg.innerHTML = g;
-      geo = { X, slot, s0, plotW };
-    }
-    chartBox.addEventListener('pointermove', e => {
-      if (!geo) return;
-      const r = svg.getBoundingClientRect();
-      const i = Math.max(0, Math.min(SHOWN - 1, Math.floor((e.clientX - r.left) / geo.slot)));
-      if (e.clientX - r.left > geo.plotW) { tip.style.opacity = '0'; return; }
-      const t = geo.s0 + i, b = bars[t], x = geo.X(i);
-      const g = $('tr-x');
-      g.setAttribute('opacity', '1');
-      g.querySelector('line').setAttribute('x1', x); g.querySelector('line').setAttribute('x2', x);
-      const o = res.orders.filter(q => q.t === t && q.status === 'Filled').map(q => `${q.side === 'Buy' ? 'Bought' : 'Sold'} at ${inr.format(q.px)}`);
-      tip.textContent = `${ago(t)}: close ${inr.format(b.c)}${o.length ? `. ${o.join(', ')}` : ''}`;
-      tip.style.left = `${Math.min(Math.max(x, 110), r.width - 110)}px`;
-      tip.style.top = `${(e.clientY - r.top)}px`;
-      tip.style.opacity = '1';
-    });
-    chartBox.addEventListener('pointerleave', () => { tip.style.opacity = '0'; const g = $('tr-x'); if (g) g.setAttribute('opacity', '0'); });
 
     function compute() {
       bars = TA.simulate(regime, seed);
       res = TA.paperTrade(bars, FROM, CAPITAL);
+      dates = tradingDates(bars.length);
     }
-    function renderAll(flash) {
-      renderSignals(); renderRisk(); renderOrderStep(); renderDecision(); renderOrders(flash); drawChart();
+    const dayOf = t => res.days[t - FROM];
+
+    /* ---------- Chart: candles up to the current day ---------- */
+    let geo = null;
+    function drawChart(upto) {
+      const W = svg.clientWidth, H = svg.clientHeight;
+      if (!W || !H || !res) return;
+      const n = bars.length, s0 = n - SHOWN, view = bars.slice(s0);
+      const k = upto - s0;
+      const d = dayOf(upto), p = d ? d.pos : null;
+      const e21 = res.last.a.series.e21.slice(s0);
+      const narrow = W < 520;
+      const gutter = narrow ? 74 : 104, pt = 14, pb = 22, plotW = W - gutter;
+      let hi = Math.max(...view.map(b => b.h)), lo = Math.min(...view.map(b => b.l));
+      res.days.forEach(x => { if (x.pos) { hi = Math.max(hi, x.pos.target); lo = Math.min(lo, x.pos.stop); } });
+      const pad = (hi - lo) * .05; hi += pad; lo -= pad;
+      const slot = plotW / SHOWN, bw = Math.max(1, Math.min(7, slot * .62));
+      const X = i => (i + .5) * slot;
+      const Y = v => pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
+      let g = '';
+      const span = hi - lo, raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw));
+      const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw);
+      for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+        g += `<line x1="0" x2="${plotW}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-2)"/>` +
+          `<text x="4" y="${(Y(v) - 4).toFixed(1)}">€${Math.round(v)}</text>`;
+      }
+      if (p) {
+        const x0 = X(p.i - s0), x1 = X(k);
+        g += `<rect x="${x0}" y="${Y(p.target)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.entry) - Y(p.target)}" fill="var(--blue-soft)"/>` +
+          `<rect x="${x0}" y="${Y(p.entry)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.stop) - Y(p.entry)}" fill="var(--rose-soft)"/>`;
+      }
+      for (let i = 0; i <= k; i++) {
+        const b = view[i], up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)';
+        const x = X(i), yo = Y(b.o), yc = Y(b.c);
+        g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}"/>` +
+          `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}" opacity="${up ? .9 : .85}"/>`;
+      }
+      g += `<path d="${e21.slice(0, k + 1).map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.3" opacity=".7"/>`;
+      // now line
+      if (k < SHOWN - 1) g += `<line x1="${X(k)}" x2="${X(k)}" y1="${pt}" y2="${H - pb}" stroke="var(--ink-3)" stroke-dasharray="2 3"/>`;
+      // level tags, nudged apart
+      const xr = X(k) + slot / 2;
+      const tags = p
+        ? [[p.target, 'Target', 'var(--blue)', false], [p.entry, 'Entry', 'var(--ink-2)', true], [p.stop, 'Stop', 'var(--rose)', true]]
+        : [[view[k].c, 'Price', 'var(--ink-2)', true]];
+      const ty = tags.map(t => Y(t[0]));
+      for (let j = 1; j < ty.length; j++) if (ty[j] - ty[j - 1] < 23) ty[j] = ty[j - 1] + 23;
+      tags.forEach(([v, label, fill, dash], j) => {
+        const y = Y(v), yy = ty[j];
+        g += `<line x1="${p ? X(p.i - s0) : xr}" x2="${plotW}" y1="${y}" y2="${y}" stroke="${fill}" stroke-width="1.1"${dash ? ' stroke-dasharray="4 3"' : ''} opacity="${p ? 1 : .6}"/>` +
+          `<g class="tag"><path d="M${plotW},${y}L${plotW + 4},${yy}" stroke="${fill}"/><rect x="${plotW + 4}" y="${yy - 10}" width="${gutter - 6}" height="20" rx="3" fill="${fill}"/>` +
+          `<text x="${plotW + 10}" y="${yy + 4}">${label}${narrow ? '' : ' ' + eur.format(v)}</text></g>`;
+      });
+      // executed orders up to now
+      res.orders.filter(o => o.status === 'Filled' && o.t >= s0 && o.t <= upto).forEach(o => {
+        const i = o.t - s0, x = X(i), b = bars[o.t];
+        g += o.side === 'Buy'
+          ? `<path d="M${x},${Y(b.l) + 6}l5.5,9h-11z" fill="var(--blue)" stroke="var(--plate)"/>`
+          : `<path d="M${x},${Y(b.h) - 6}l5.5,-9h-11z" fill="var(--rose)" stroke="var(--plate)"/>`;
+      });
+      g += `<text x="0" y="${H - 5}">${dateFmt.format(dates[s0])}</text><text x="${plotW}" y="${H - 5}" text-anchor="end">${dateFmt.format(dates[n - 1])}</text>`;
+      g += `<g id="tr-x" opacity="0"><line y1="${pt}" y2="${H - pb}" stroke="var(--ink-3)" stroke-dasharray="2 3"/></g>`;
+      svg.innerHTML = g;
+      geo = { X, slot, s0, plotW, k };
+    }
+    chartBox.addEventListener('pointermove', e => {
+      if (!geo) return;
+      const r = svg.getBoundingClientRect();
+      const i = Math.floor((e.clientX - r.left) / geo.slot);
+      if (i < 0 || i > geo.k || e.clientX - r.left > geo.plotW) { tip.style.opacity = '0'; return; }
+      const t = geo.s0 + i, b = bars[t], x = geo.X(i);
+      const g = $('tr-x');
+      g.setAttribute('opacity', '1');
+      g.querySelector('line').setAttribute('x1', x); g.querySelector('line').setAttribute('x2', x);
+      const o = res.orders.filter(q => q.t === t && q.status === 'Filled').map(q => `${q.side === 'Buy' ? 'bought' : 'sold'} at ${eur.format(q.px)}`);
+      tip.textContent = `${dateFmt.format(dates[t])}: close ${eur.format(b.c)}${o.length ? `, ${o.join(', ')}` : ''}`;
+      tip.style.left = `${Math.min(Math.max(x, 110), r.width - 110)}px`;
+      tip.style.top = `${e.clientY - r.top}px`;
+      tip.style.opacity = '1';
+    });
+    chartBox.addEventListener('pointerleave', () => { tip.style.opacity = '0'; const g = $('tr-x'); if (g) g.setAttribute('opacity', '0'); });
+
+    /* ---------- Portfolio and orders up to the current day ---------- */
+    function renderBook(upto, flashT) {
+      const d = dayOf(upto);
+      const eq = d.equity, start = CAPITAL;
+      $('tr-eq').textContent = eur0.format(eq);
+      $('tr-ret').textContent = pct(eq / start - 1);
+      $('tr-ret').className = eq >= start ? 'up' : 'dn';
+      const closed = res.trades.filter(x => x.exitT <= upto), won = closed.filter(x => x.ret > 0).length;
+      $('tr-mkt').textContent = closed.length ? `${closed.length} closed, ${won} won` : 'None closed yet';
+      $('tr-hold').textContent = d.pos ? `${int.format(d.pos.qty)} shares` : 'Cash only';
+      // Filled market orders and filled exits up to this day, plus the exits still working
+      const shown = res.orders.filter(o => o.t <= upto && o.status === 'Filled').map(o => ({ ...o, live: false }));
+      if (d.pos) {
+        shown.push({ t: d.pos.i, side: 'Sell', type: 'Take profit', qty: d.pos.qty, px: d.pos.target, live: true });
+        shown.push({ t: d.pos.i, side: 'Sell', type: 'Stop-loss', qty: d.pos.qty, px: d.pos.stop, live: true });
+      }
+      shown.sort((x, y) => y.t - x.t || (x.live === y.live ? 0 : x.live ? -1 : 1));
+      $('tr-orders').innerHTML = shown.slice(0, 5).map(o =>
+        `<tr${o.t === flashT ? ' class="new"' : ''}><td>${dateFmt.format(dates[o.t])}</td>` +
+        `<td><span class="${o.side.toLowerCase()}">${o.side}</span><span class="ty">${o.type}</span></td>` +
+        `<td class="r c-sh">${int.format(o.qty)}</td><td class="r">${eur.format(o.px)}</td>` +
+        `<td class="r c-val">${eur0.format(o.qty * o.px)}</td>` +
+        `<td class="${o.live ? 'open' : ''}">${o.live ? 'Working' : 'Filled'}</td></tr>`).join('') ||
+        '<tr><td colspan="6" class="empty">No orders yet. The agent is watching the market.</td></tr>';
     }
 
-    /* The agent run, step by step */
-    const wait = ms => new Promise(r => setTimeout(r, reduced() ? 0 : ms));
-    const mark = (i, s) => { steps[i].className = s; };
-    async function run(fresh) {
-      const id = ++runId;
-      runBtn.disabled = true;
-      if (fresh) { compute(); drawChart(); renderOrders(false); }
-      steps.forEach((_, i) => mark(i, ''));
-      sigEls.forEach(el => { el.style.opacity = '0'; });
-      $('tr-risk').textContent = ''; $('tr-order').textContent = '';
-      $('tr-dec').textContent = 'Thinking'; $('tr-dec').className = 'neutral'; $('tr-conf').textContent = ''; $('tr-levels').innerHTML = '';
-      mark(0, 'run');
-      await wait(550); if (id !== runId) return;
-      mark(0, 'done'); mark(1, 'run');
-      renderSignals();
-      for (let k = 0; k < sigEls.length; k++) { await wait(160); if (id !== runId) return; sigEls[k].style.opacity = '1'; }
-      mark(1, 'done'); mark(2, 'run');
-      await wait(500); if (id !== runId) return;
-      renderRisk();
-      mark(2, 'done'); mark(3, 'run');
-      await wait(550); if (id !== runId) return;
-      renderOrderStep();
-      mark(3, 'done');
-      renderDecision();
-      renderOrders(true);
-      runBtn.disabled = false;
+    /* ---------- The agent panel for one day ---------- */
+    const mark = (i, s) => { steps[i].classList.remove('run', 'done'); if (s) steps[i].classList.add(s); };
+    const show = (i, on) => steps[i].classList.toggle('in', on);
+    function recFor(d) {
+      const kinds = d.acts.map(a => a.kind);
+      if (kinds.includes('buy')) return ['Buy', 'buy'];
+      if (kinds.includes('sell')) return ['Sell', 'sell'];
+      if (d.pos) return ['Hold', 'hold'];
+      return [d.e.overall === 'bearish' ? 'Stay out' : 'Wait', 'neutral'];
     }
-    sigEls.forEach(el => { el.style.transition = 'opacity .3s'; });
+    function texts(d) {
+      const b = bars[d.t];
+      const hit = d.acts.find(a => a.kind === 'target' || a.kind === 'stop');
+      const s1 = hit ? `Close ${eur.format(b.c)}. Price touched the ${hit.kind === 'target' ? 'target' : 'stop-loss'}` : `Close ${eur.format(b.c)}, ${pct(b.c / bars[d.t - 1].c - 1)} on the day`;
+      const s3 = `${LABEL[d.e.overall]} vote, ${d.e.confidence}% confidence`;
+      let s4;
+      const buy = d.acts.find(a => a.kind === 'buy'), sell = d.acts.find(a => a.kind === 'sell');
+      if (buy) s4 = `Bought ${int.format(buy.order.qty)} shares, set take-profit and stop-loss`;
+      else if (sell) s4 = `Sold ${int.format(sell.order.qty)} shares at market`;
+      else if (hit) s4 = `${hit.kind === 'target' ? 'Take-profit' : 'Stop-loss'} filled, ${int.format(hit.order.qty)} shares sold`;
+      else if (d.pos) s4 = 'Holding. Take-profit and stop-loss are working';
+      else s4 = 'No order today';
+      return [s1, s3, s4];
+    }
+    function renderTicket(d) {
+      const a = d.acts.find(x => x.kind === 'buy') || d.acts.find(x => x.kind === 'sell') || d.acts.find(x => x.kind === 'target' || x.kind === 'stop');
+      if (!a) { ticket.classList.remove('in'); return; }
+      const o = a.order, buy = o.side === 'Buy';
+      const how = a.kind === 'buy' || a.kind === 'sell' ? 'Market order' : a.kind === 'target' ? 'Take-profit order' : 'Stop-loss order';
+      ticket.className = `ticket ${buy ? 'b' : 's'}`;
+      ticket.innerHTML =
+        `<p class="tk-h"><span>${buy ? 'Buy' : 'Sell'} order sent to the broker</span><span class="tk-st">Filled</span></p>` +
+        `<p class="tk-main"><b>${buy ? 'Bought' : 'Sold'} ${int.format(o.qty)} shares</b><b>${eur.format(o.qty * o.px)}</b></p>` +
+        `<p class="tk-sub"><span>${how} at ${eur.format(o.px)}</span>` +
+        (buy ? `<span>Target ${eur.format(a.pos.target)}, stop ${eur.format(a.pos.stop)}</span>` : `<span class="${a.trade.pnl >= 0 ? 'up' : 'dn'}">Profit ${signed(a.trade.pnl)}</span>`) + '</p>';
+      void ticket.offsetWidth;
+      ticket.classList.add('in');
+    }
+    function setDay(t) {
+      $('tr-day').textContent = t === bars.length - 1 ? `${dateFmt.format(dates[t])}, latest close` : dateFmt.format(dates[t]);
+      $('tr-prog').style.width = `${((t - FROM + 1) / (bars.length - FROM)) * 100}%`;
+    }
+    function fullDay(d) {
+      // the finished state for a day, everything visible
+      const [s1, s3, s4] = texts(d);
+      $('tr-s1').textContent = s1; $('tr-s3').textContent = s3; $('tr-s4').textContent = s4;
+      sigEls.forEach(el => { const v = d.signals[el.dataset.k]; el.className = `sig ${v} on`; el.textContent = LABEL[v]; });
+      const [w, c] = recFor(d);
+      $('tr-dec').textContent = w; $('tr-dec').className = c;
+      steps.forEach((_, i) => { show(i, true); mark(i, 'done'); });
+      $('tr-rec').classList.add('in');
+      renderTicket(d);
+    }
+
+    /* ---------- The loop ---------- */
+    const wait = ms => new Promise(r => { const t0 = performance.now(); const tick = () => { if (!playing || !visible) return requestAnimationFrame(tick); if (performance.now() - t0 >= ms) r(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    let runId = 0;
+    async function loop() {
+      const id = ++runId;
+      while (id === runId) {
+        for (let t = FROM; t < bars.length && id === runId; t++) {
+          cur = t;
+          const d = dayOf(t), act = d.acts.length > 0, last = t === bars.length - 1;
+          const slow = act || last, k = slow ? 1 : .2;
+          // On quiet stretches every other day only ticks the clock, so the loop keeps moving
+          if (!slow && (t - FROM) % 2 === 1) {
+            steps.forEach((_, i) => { show(i, false); mark(i, ''); });
+            $('tr-rec').classList.remove('in');
+            ticket.classList.remove('in');
+            setDay(t); drawChart(t); renderBook(t, -1);
+            await wait(120); if (id !== runId) return;
+            continue;
+          }
+          // a new day: the previous thoughts go
+          steps.forEach((_, i) => { show(i, false); mark(i, ''); });
+          $('tr-rec').classList.remove('in');
+          if (!act) ticket.classList.remove('in');
+          await wait(slow ? 260 : 70); if (id !== runId) return;
+          setDay(t);
+          drawChart(t);
+          const [s1, s3, s4] = texts(d);
+          // 1 get prices
+          $('tr-s1').textContent = s1; show(0, true); mark(0, 'run');
+          await wait(520 * k); if (id !== runId) return;
+          mark(0, 'done');
+          // 2 run strategies
+          sigEls.forEach(el => el.classList.remove('on'));
+          show(1, true); mark(1, 'run');
+          for (const el of sigEls) {
+            const v = d.signals[el.dataset.k];
+            el.className = `sig ${v}`; el.textContent = LABEL[v];
+            await wait(150 * k); if (id !== runId) return;
+            el.classList.add('on');
+          }
+          mark(1, 'done');
+          // 3 decide
+          $('tr-s3').textContent = s3; show(2, true); mark(2, 'run');
+          await wait(480 * k); if (id !== runId) return;
+          mark(2, 'done');
+          const [w, c] = recFor(d);
+          $('tr-dec').textContent = w; $('tr-dec').className = c;
+          $('tr-rec').classList.add('in');
+          // 4 place or manage orders
+          $('tr-s4').textContent = s4; show(3, true); mark(3, 'run');
+          await wait(520 * k); if (id !== runId) return;
+          mark(3, 'done');
+          if (act) { renderTicket(d); drawChart(t); }
+          renderBook(t, act ? t : -1);
+          await wait(slow ? (act ? 2400 : 900) : 160); if (id !== runId) return;
+        }
+        await wait(5200); if (id !== runId) return;
+      }
+    }
+    function showFinal() {
+      cur = bars.length - 1;
+      const d = dayOf(cur);
+      setDay(cur); drawChart(cur); renderBook(cur, -1); fullDay(d);
+    }
+    function restart(fresh) {
+      if (fresh) compute();
+      ticket.classList.remove('in');
+      if (reduced()) { runId++; showFinal(); return; }
+      loop();
+    }
 
     plate.querySelectorAll('[data-reg]').forEach(b => b.addEventListener('click', () => {
       regime = b.dataset.reg;
       plate.querySelectorAll('[data-reg]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       seed = used.has(regime) ? Math.floor(Math.random() * 1e9) : FIRST[regime];
       used.add(regime);
-      run(true);
+      restart(true);
     }));
-    $('tr-new').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); run(true); });
-    runBtn.addEventListener('click', () => run(false));
+    $('tr-new').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); restart(true); });
+    $('tr-skip').addEventListener('click', () => { runId++; playing = false; label(); showFinal(); });
+    const label = () => {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(!playing));
+      $('tr-loop').classList.toggle('on', playing && visible);
+    };
+    playBtn.addEventListener('click', () => {
+      if (!playing && runId && cur === bars.length - 1) { playing = true; label(); restart(false); return; }
+      playing = !playing; label();
+    });
 
-    // Open mid-use: results are on screen before the first run plays.
+    // Start on the finished picture; the loop begins once the plate is in view.
     compute();
-    steps.forEach((_, i) => mark(i, 'done'));
-    renderAll(false);
-    let played = false;
-    seen(plate, v => { if (v && !played) { played = true; run(false); } }, '-20% 0px');
-    const ro = new ResizeObserver(() => drawChart());
+    showFinal();
+    let started = false;
+    seen(plate, v => {
+      visible = v; label();
+      if (v && !started && playing) { started = true; restart(false); }
+    }, '-15% 0px');
+    const ro = new ResizeObserver(() => drawChart(cur));
     ro.observe(svg);
-    onTheme(drawChart);
-    window.addEventListener('viewchange', () => requestAnimationFrame(drawChart));
+    onTheme(() => drawChart(cur));
+    window.addEventListener('viewchange', () => requestAnimationFrame(() => drawChart(cur)));
   }
 }
