@@ -1,173 +1,214 @@
-/* Agentic trading demo: simulated prices, the repo's 5-strategy ensemble computed live. */
+/* Agentic trading demo. Simulated daily candles; the repo's five strategies, price levels,
+   stop-loss and position sizing are computed live (ta-core.js). The agent is re-run every
+   day on the data it had then, and its paper orders are drawn on the chart. */
 {
   'use strict';
-  const { css, seen, onTheme, reduced } = window.UK;
+  const { seen, onTheme, reduced } = window.UK;
   const $ = id => document.getElementById(id);
   const plate = $('tr');
   if (plate && window.TA) {
     const TA = window.TA;
-    const FIRST = { up: 7, range: 10, down: 5 };
-    const used = new Set();
-    const NAMES = { trend: 'Trend', momentum: 'Momentum', mean_reversion: 'Mean reversion', volatility: 'Volatility', statistical: 'Statistical' };
+    const FIRST = { up: 26, range: 196, down: 13 };
+    const used = new Set(['up']);
+    const STRATS = [
+      ['trend', 'Trend', 'EMA 8/21/55, ADX'],
+      ['momentum', 'Momentum', 'RSI, MACD, 1-month return'],
+      ['mean_reversion', 'Mean reversion', 'Bollinger bands, z-score'],
+      ['volatility', 'Volatility', 'Volatility regime'],
+      ['statistical', 'Statistical', 'Hurst exponent'],
+    ];
     const LABEL = { bullish: 'Bullish', neutral: 'Neutral', bearish: 'Bearish' };
-    const NEXT = { bullish: 'neutral', neutral: 'bearish', bearish: 'bullish' };
-    const minus = s => s.replace('-', '−');
+    const SHOWN = 120, FROM = 130, CAPITAL = 1000000;
+    const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const int = new Intl.NumberFormat('en-IN');
+    const pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
 
-    let regime = 'up', seed = FIRST.up, bars = [], an = null, over = {}, runId = 0;
-    used.add('up');
-
-    const strats = $('tr-strats'), hint = $('tr-hint'), sigEl = $('tr-sig'), confEl = $('tr-conf');
-    const steps = [...$('tr-trace').children];
-    const runBtn = $('tr-run'), newBtn = $('tr-new');
+    let regime = 'up', seed = FIRST.up, bars = [], res = null, runId = 0;
     const svg = $('tr-svg'), tip = $('tr-tip'), chartBox = $('tr-chart');
+    const steps = [...$('tr-steps').children];
+    const algos = $('tr-algos'), runBtn = $('tr-run');
 
-    strats.innerHTML = Object.keys(NAMES).map(k =>
-      `<li><span>${NAMES[k]}</span><span class="w">${Math.round(TA.WEIGHTS[k] * 100)}%</span>` +
-      `<button type="button" class="pill neutral" data-k="${k}">Neutral</button></li>`).join('');
-    const pills = [...strats.querySelectorAll('.pill')];
+    algos.innerHTML = STRATS.map(([k, n, a]) => `<li><span>${n}<small>${a}</small></span><span class="sig neutral" data-k="${k}">Neutral</span></li>`).join('');
+    const sigEls = [...algos.querySelectorAll('.sig')];
 
-    function merged() {
-      const s = { ...an.signals };
-      for (const k in over) s[k] = over[k];
-      return s;
+    const ago = t => { const d = bars.length - 1 - t; return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`; };
+
+    function decision() {
+      const n = bars.length - 1, e = res.last.e;
+      const boughtToday = res.orders.some(o => o.t === n && o.side === 'Buy' && o.type === 'Market');
+      const soldToday = res.trades.some(t => t.exitT === n);
+      if (boughtToday) return ['Buy', 'buy'];
+      if (soldToday && !res.pos) return ['Sell', 'sell'];
+      if (res.pos) return ['Hold', 'hold'];
+      return [e.overall === 'bearish' ? 'Stay out' : 'Wait', 'neutral'];
+    }
+
+    function renderDecision() {
+      const [word, cls] = decision(), e = res.last.e, p = res.pos;
+      $('tr-dec').textContent = word;
+      $('tr-dec').className = cls;
+      $('tr-conf').textContent = `${LABEL[e.overall]} signal, ${e.confidence}% confidence`;
+      const lv = $('tr-levels');
+      if (p) {
+        lv.innerHTML =
+          `<div class="lv tg"><span>Target</span><b>${inr.format(p.target)}<small>${pct(p.target / p.entry - 1)}</small></b></div>` +
+          `<div class="lv sl"><span>Stop-loss</span><b>${inr.format(p.stop)}<small>${pct(p.stop / p.entry - 1)}</small></b></div>`;
+      } else {
+        lv.innerHTML = `<p class="lv note">No open position. The agent buys only on a bullish call with at least 50% confidence.</p>`;
+      }
     }
     function renderSignals() {
-      const s = merged();
-      pills.forEach(p => {
-        const k = p.dataset.k, v = s[k];
-        p.className = `pill ${v}${k in over ? ' over' : ''}`;
-        p.textContent = LABEL[v];
-        p.setAttribute('aria-label', `${NAMES[k]}: ${LABEL[v]}${k in over ? ', overridden' : ''}. Change signal`);
-      });
-      const e = TA.ensemble(s);
-      sigEl.className = e.overall;
-      sigEl.textContent = LABEL[e.overall];
-      confEl.textContent = `${e.confidence}% confidence`;
-      const n = Object.keys(over).length;
-      if (n) {
-        hint.innerHTML = `${n} signal${n > 1 ? 's' : ''} overridden. <button type="button" id="tr-reset">Back to computed signals</button>`;
-        $('tr-reset').addEventListener('click', () => { over = {}; renderSignals(); });
-      } else {
-        hint.textContent = 'Tap a strategy to override its signal and watch the weighted vote change.';
-      }
+      const s = res.last.a.signals;
+      sigEls.forEach(el => { const v = s[el.dataset.k]; el.className = `sig ${v}`; el.textContent = LABEL[v]; });
     }
-    strats.addEventListener('click', e => {
-      const p = e.target.closest('.pill');
-      if (!p || !an) return;
-      const k = p.dataset.k, next = NEXT[merged()[k]];
-      if (next === an.signals[k]) delete over[k]; else over[k] = next;
-      renderSignals();
-    });
-
     function renderRisk() {
-      const r = an.risk;
-      $('tr-var').textContent = minus(`${(r.var95 * 100).toFixed(2)}%`);
-      $('tr-shp').textContent = minus(r.sharpe.toFixed(2));
-      $('tr-mdd').textContent = minus(`${(r.mdd * 100).toFixed(1)}%`);
-      $('tr-vol').textContent = `${(r.annVol * 100).toFixed(1)}%`;
+      const r = res.last.a.risk;
+      $('tr-risk').textContent = `Worst expected daily loss ${Math.abs(r.var95 * 100).toFixed(1)}%, deepest drop ${Math.abs(r.mdd * 100).toFixed(0)}%`;
+    }
+    function renderOrderStep() {
+      const n = bars.length - 1, today = res.orders.filter(o => o.t === n && o.status !== 'Cancelled');
+      const buy = today.find(o => o.side === 'Buy'), sell = today.find(o => o.side === 'Sell' && o.status === 'Filled');
+      let txt;
+      if (buy) txt = `Bought ${int.format(buy.qty)} shares at market, with a take-profit and a stop-loss`;
+      else if (sell) txt = `Sold ${int.format(sell.qty)} shares`;
+      else if (res.pos) txt = 'No new order. Take-profit and stop-loss are working';
+      else txt = 'No order today';
+      $('tr-order').textContent = txt;
+    }
+    function renderOrders(flash) {
+      const rows = res.orders.filter(o => o.status !== 'Cancelled').slice().sort((a, b) => b.t - a.t).slice(0, 5);
+      $('tr-orders').innerHTML = rows.map((o, i) =>
+        `<tr${flash && o.t === bars.length - 1 ? ' class="new"' : ''}><td>${ago(o.t)}</td>` +
+        `<td><span class="${o.side.toLowerCase()}">${o.side}</span><span class="ty">${o.type}</span></td>` +
+        `<td class="r c-sh">${int.format(o.qty)}</td><td class="r">${inr.format(o.px)}</td>` +
+        `<td class="${o.status === 'Open' ? 'open' : ''}">${o.status === 'Open' ? 'Working' : 'Filled'}</td></tr>`).join('');
+      const n = res.trades.length, wins = res.trades.filter(t => t.ret > 0).length;
+      const net = res.trades.reduce((a, t) => a * (1 + t.ret), 1) - 1;
+      $('tr-summary').textContent = n ? `${n} closed trade${n > 1 ? 's' : ''}, ${wins} profitable, ${pct(net)} overall` : 'No closed trades yet';
     }
 
-    /* Chart, drawn at real pixel size */
+    /* Candlestick chart at real pixel size */
     let geo = null;
-    function drawChart(animate) {
+    function drawChart() {
       const W = svg.clientWidth, H = svg.clientHeight;
-      if (!W || !H || !an) return;
-      const c = bars.map(b => b.c), n = c.length;
-      const { e21, e55, bbMid, bbSd } = an.series;
-      const up = bbMid.map((m, i) => m + 2 * bbSd[i]), lo = bbMid.map((m, i) => m - 2 * bbSd[i]);
-      const vals = c.concat(up.filter(Number.isFinite), lo.filter(Number.isFinite));
-      let hi = Math.max(...vals), lw = Math.min(...vals);
-      const pad = (hi - lw) * .06; hi += pad; lw -= pad;
+      if (!W || !H || !res) return;
+      const n = bars.length, s0 = n - SHOWN, view = bars.slice(s0);
+      const e21 = res.last.a.series.e21.slice(s0);
+      const p = res.pos;
       const narrow = W < 520;
-      const pr = narrow ? 34 : 44, pt = 8, pb = 24;
-      const X = i => (i / (n - 1)) * (W - pr);
-      const Y = v => pt + ((hi - v) / (hi - lw)) * (H - pt - pb);
-      const path = a => {
-        let d = '', on = false;
-        a.forEach((v, i) => {
-          if (!Number.isFinite(v)) { on = false; return; }
-          d += `${on ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`;
-          on = true;
-        });
-        return d;
-      };
-      let band = '';
-      const idx = bbMid.map((v, i) => (Number.isFinite(v) ? i : -1)).filter(i => i >= 0);
-      if (idx.length) {
-        band = idx.map((i, j) => `${j ? 'L' : 'M'}${X(i).toFixed(1)},${Y(up[i]).toFixed(1)}`).join('') +
-          idx.slice().reverse().map(i => `L${X(i).toFixed(1)},${Y(lo[i]).toFixed(1)}`).join('') + 'Z';
+      const gutter = narrow ? 70 : 92, pt = 14, pb = 22;
+      const plotW = W - gutter;
+      let hi = Math.max(...view.map(b => b.h)), lo = Math.min(...view.map(b => b.l));
+      if (p) { hi = Math.max(hi, p.target); lo = Math.min(lo, p.stop); }
+      const pad = (hi - lo) * .06; hi += pad; lo -= pad;
+      const slot = plotW / SHOWN, bw = Math.max(1, Math.min(7, slot * .62));
+      const X = i => (i + .5) * slot;
+      const Y = v => pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
+      let g = '';
+      // light grid
+      const span = hi - lo, raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw));
+      const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw);
+      for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+        g += `<line x1="0" x2="${plotW}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-2)"/>` +
+          `<text x="4" y="${(Y(v) - 4).toFixed(1)}">${Math.round(v)}</text>`;
       }
-      const span = hi - lw, stepRaw = span / (narrow ? 3 : 4);
-      const mag = 10 ** Math.floor(Math.log10(stepRaw));
-      const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= stepRaw) || stepRaw;
-      let ticks = '';
-      for (let v = Math.ceil(lw / st) * st; v <= hi; v += st) {
-        const y = Y(v).toFixed(1);
-        ticks += `<line x1="0" x2="${W - pr}" y1="${y}" y2="${y}" stroke="var(--line-2)"/>` +
-          `<text x="${W - pr + 8}" y="${y}" dy=".35em">${Math.round(v * 10) / 10}</text>`;
+      // position zones from entry to the right edge
+      if (p && p.i >= s0) {
+        const x0 = X(p.i - s0), x1 = plotW;
+        g += `<rect x="${x0}" y="${Y(p.target)}" width="${x1 - x0}" height="${Y(p.entry) - Y(p.target)}" fill="var(--blue-soft)"/>` +
+          `<rect x="${x0}" y="${Y(p.entry)}" width="${x1 - x0}" height="${Y(p.stop) - Y(p.entry)}" fill="var(--rose-soft)"/>`;
       }
-      const xl = narrow ? [[0, '1 yr ago', 'start'], [n - 1, 'Today', 'end']]
-        : [[0, '12 months ago', 'start'], [Math.round((n - 1) / 2), '6 months ago', 'middle'], [n - 1, 'Today', 'end']];
-      const xt = xl.map(([i, t, a]) => `<text x="${X(i)}" y="${H - 6}" text-anchor="${a}">${t}</text>`).join('');
-      svg.innerHTML =
-        ticks +
-        `<path d="${band}" fill="var(--blue-soft)"/>` +
-        `<path d="${path(e55)}" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-dasharray="4 3" opacity=".8"/>` +
-        `<path d="${path(e21)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/>` +
-        `<path id="tr-price" d="${path(c)}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round" pathLength="1"/>` +
-        `<circle cx="${X(n - 1)}" cy="${Y(c[n - 1])}" r="3.5" fill="var(--ink)"/>` +
-        xt +
-        `<g id="tr-x" opacity="0"><line y1="${pt}" y2="${H - pb}" stroke="var(--ink-3)" stroke-dasharray="2 3"/><circle r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/></g>`;
-      geo = { X, Y, n, c, W: W - pr };
-      if (animate && !reduced()) {
-        const p = $('tr-price');
-        p.style.strokeDasharray = '1';
-        p.style.strokeDashoffset = '1';
-        p.getBoundingClientRect();
-        p.style.transition = 'stroke-dashoffset .9s cubic-bezier(.3,.6,.2,1)';
-        p.style.strokeDashoffset = '0';
-      }
+      // candles
+      view.forEach((b, i) => {
+        const up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)';
+        const x = X(i), yo = Y(b.o), yc = Y(b.c);
+        g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>` +
+          `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}" opacity="${up ? .9 : .85}"/>`;
+      });
+      // 21-day average
+      g += `<path d="${e21.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.3" opacity=".75"/>`;
+      // level lines, with tags in the right gutter nudged apart so they never overlap
+      const tags = p
+        ? [[p.target, 'Target', 'var(--blue)', false], [p.entry, 'Entry', 'var(--ink-2)', true], [p.stop, 'Stop', 'var(--rose)', true]]
+        : [[view[view.length - 1].c, 'Last', 'var(--ink-2)', true]];
+      const xs = p && p.i >= s0 ? X(p.i - s0) : plotW - 1;
+      const ty = tags.map(t => Y(t[0]));
+      for (let k = 1; k < ty.length; k++) if (ty[k] - ty[k - 1] < 23) ty[k] = ty[k - 1] + 23;
+      tags.forEach(([v, label, fill, dash], k) => {
+        const y = Y(v), yy = ty[k];
+        if (p) g += `<line x1="${xs}" x2="${plotW}" y1="${y}" y2="${y}" stroke="${fill}" stroke-width="1.2"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+        g += `<g class="tag"><path d="M${plotW},${y}L${plotW + 4},${yy}" stroke="${fill}"/><rect x="${plotW + 4}" y="${yy - 10}" width="${gutter - 6}" height="20" rx="3" fill="${fill}"/>` +
+          `<text x="${plotW + 10}" y="${yy + 4}">${label}${narrow ? '' : ' ' + inr.format(v)}</text></g>`;
+      });
+      // the agent's executed orders
+      res.orders.filter(o => o.status === 'Filled' && o.t >= s0).forEach(o => {
+        const i = o.t - s0, x = X(i), b = bars[o.t];
+        if (o.side === 'Buy') {
+          const y = Y(b.l) + 6;
+          g += `<path class="mk" data-t="${o.t}" d="M${x},${y}l5.5,9h-11z" fill="var(--blue)" stroke="var(--plate)" stroke-width="1"/>`;
+        } else {
+          const y = Y(b.h) - 6;
+          g += `<path class="mk" data-t="${o.t}" d="M${x},${y}l5.5,-9h-11z" fill="var(--rose)" stroke="var(--plate)" stroke-width="1"/>`;
+        }
+      });
+      g += `<text x="0" y="${H - 5}">6 months ago</text><text x="${plotW}" y="${H - 5}" text-anchor="end">Today</text>`;
+      g += `<g id="tr-x" opacity="0"><line y1="${pt}" y2="${H - pb}" stroke="var(--ink-3)" stroke-dasharray="2 3"/></g>`;
+      svg.innerHTML = g;
+      geo = { X, slot, s0, plotW };
     }
     chartBox.addEventListener('pointermove', e => {
       if (!geo) return;
       const r = svg.getBoundingClientRect();
-      const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / geo.W)) * (geo.n - 1));
+      const i = Math.max(0, Math.min(SHOWN - 1, Math.floor((e.clientX - r.left) / geo.slot)));
+      if (e.clientX - r.left > geo.plotW) { tip.style.opacity = '0'; return; }
+      const t = geo.s0 + i, b = bars[t], x = geo.X(i);
       const g = $('tr-x');
-      const x = geo.X(i), y = geo.Y(geo.c[i]);
       g.setAttribute('opacity', '1');
       g.querySelector('line').setAttribute('x1', x); g.querySelector('line').setAttribute('x2', x);
-      g.querySelector('circle').setAttribute('cx', x); g.querySelector('circle').setAttribute('cy', y);
-      const ago = geo.n - 1 - i;
-      tip.textContent = `${ago ? `${ago} trading day${ago > 1 ? 's' : ''} ago` : 'Today'}: ${geo.c[i].toFixed(1)}`;
-      tip.style.left = `${Math.min(Math.max(x, 70), r.width - 70)}px`;
-      tip.style.top = `${y}px`;
+      const o = res.orders.filter(q => q.t === t && q.status === 'Filled').map(q => `${q.side === 'Buy' ? 'Bought' : 'Sold'} at ${inr.format(q.px)}`);
+      tip.textContent = `${ago(t)}: close ${inr.format(b.c)}${o.length ? `. ${o.join(', ')}` : ''}`;
+      tip.style.left = `${Math.min(Math.max(x, 110), r.width - 110)}px`;
+      tip.style.top = `${(e.clientY - r.top)}px`;
       tip.style.opacity = '1';
     });
     chartBox.addEventListener('pointerleave', () => { tip.style.opacity = '0'; const g = $('tr-x'); if (g) g.setAttribute('opacity', '0'); });
 
-    /* The agent run */
+    function compute() {
+      bars = TA.simulate(regime, seed);
+      res = TA.paperTrade(bars, FROM, CAPITAL);
+    }
+    function renderAll(flash) {
+      renderSignals(); renderRisk(); renderOrderStep(); renderDecision(); renderOrders(flash); drawChart();
+    }
+
+    /* The agent run, step by step */
     const wait = ms => new Promise(r => setTimeout(r, reduced() ? 0 : ms));
     const mark = (i, s) => { steps[i].className = s; };
     async function run(fresh) {
       const id = ++runId;
       runBtn.disabled = true;
+      if (fresh) { compute(); drawChart(); renderOrders(false); }
       steps.forEach((_, i) => mark(i, ''));
-      sigEl.className = 'neutral'; sigEl.textContent = 'Analysing'; confEl.textContent = '';
+      sigEls.forEach(el => { el.style.opacity = '0'; });
+      $('tr-risk').textContent = ''; $('tr-order').textContent = '';
+      $('tr-dec').textContent = 'Thinking'; $('tr-dec').className = 'neutral'; $('tr-conf').textContent = ''; $('tr-levels').innerHTML = '';
       mark(0, 'run');
-      if (fresh) { bars = TA.simulate(regime, seed); an = TA.analyse(bars); over = {}; drawChart(true); }
-      await wait(650); if (id !== runId) return;
+      await wait(550); if (id !== runId) return;
       mark(0, 'done'); mark(1, 'run');
-      await wait(700); if (id !== runId) return;
-      over = {}; renderSignals(); sigEl.className = 'neutral'; sigEl.textContent = 'Analysing'; confEl.textContent = '';
+      renderSignals();
+      for (let k = 0; k < sigEls.length; k++) { await wait(160); if (id !== runId) return; sigEls[k].style.opacity = '1'; }
       mark(1, 'done'); mark(2, 'run');
-      await wait(480); if (id !== runId) return;
+      await wait(500); if (id !== runId) return;
       renderRisk();
       mark(2, 'done'); mark(3, 'run');
-      await wait(380); if (id !== runId) return;
+      await wait(550); if (id !== runId) return;
+      renderOrderStep();
       mark(3, 'done');
-      renderSignals();
+      renderDecision();
+      renderOrders(true);
       runBtn.disabled = false;
     }
+    sigEls.forEach(el => { el.style.transition = 'opacity .3s'; });
 
     plate.querySelectorAll('[data-reg]').forEach(b => b.addEventListener('click', () => {
       regime = b.dataset.reg;
@@ -176,20 +217,18 @@
       used.add(regime);
       run(true);
     }));
-    newBtn.addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); run(true); });
+    $('tr-new').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); run(true); });
     runBtn.addEventListener('click', () => run(false));
 
-    // Open mid-use: computed results are on screen before the first run plays.
-    bars = TA.simulate(regime, seed);
-    an = TA.analyse(bars);
+    // Open mid-use: results are on screen before the first run plays.
+    compute();
     steps.forEach((_, i) => mark(i, 'done'));
-    renderSignals();
-    renderRisk();
-    drawChart(false);
+    renderAll(false);
     let played = false;
     seen(plate, v => { if (v && !played) { played = true; run(false); } }, '-20% 0px');
-    const ro = new ResizeObserver(() => drawChart(false));
+    const ro = new ResizeObserver(() => drawChart());
     ro.observe(svg);
-    onTheme(() => drawChart(false));
+    onTheme(drawChart);
+    window.addEventListener('viewchange', () => requestAnimationFrame(drawChart));
   }
 }

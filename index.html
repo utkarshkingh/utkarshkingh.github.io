@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Utkarsh Singh, AI engineer</title>
-<meta name="description" content="Selected work by Utkarsh Singh: real-time fraud detection, an agentic trading analyst, and a vision model fine-tuned to turn process diagrams into code.">
+<meta name="description" content="Utkarsh Singh, AI engineer in Munich. Projects with live demos: real-time fraud detection, an agentic trading bot, and a vision model that turns process diagrams into code.">
 <meta name="author" content="Utkarsh Singh">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Utkarsh Singh, AI engineer">
-<meta property="og:description" content="Real-time fraud detection, an agentic trading analyst, and a vision model that turns process diagrams into code. With live demos.">
+<meta property="og:description" content="Real-time fraud detection, an agentic trading bot, and a vision model that turns process diagrams into code. With live demos.">
 <meta property="og:url" content="https://utkarshkingh.github.io/">
 <meta property="og:image" content="https://utkarshkingh.github.io/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,40 +20,53 @@
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol></svg>
-<a class="skip" href="#work">Skip to work</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+  <symbol id="i-stream" viewBox="0 0 24 24"><path d="M3 6.5h5M10 6.5h4M16 6.5h5M3 12h7M12 12h3M17 12h4M3 17.5h3M8 17.5h7M17 17.5h4"/></symbol>
+  <symbol id="i-cluster" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="17" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="17" width="4.5" height="4.5" rx="1"/><rect x="17" y="17" width="4.5" height="4.5" rx="1"/><path d="M7 7l2 2M17 7l-2 2M7 17l2-2M17 17l-2-2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 2.8 19.5 6v6c0 4.6-3.1 7.8-7.5 9.3-4.4-1.5-7.5-4.7-7.5-9.3V6Z"/><path d="M12 8v5.2M12 16.3v.4"/></symbol>
+  <symbol id="i-schedule" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5V8H16"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-registry" viewBox="0 0 24 24"><path d="m3.5 7 8.5-4.2L20.5 7v10L12 21.2 3.5 17Z"/><path d="m3.5 7 8.5 4.2L20.5 7M12 11.2v10"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#top">Utkarsh Singh</a>
-    <nav aria-label="Sections">
-      <a href="#work">Work</a>
-      <a href="#more">More</a>
-      <a href="#contact">Contact</a>
+    <a class="brand" href="#projects">Utkarsh Singh</a>
+    <nav class="tabs" aria-label="Pages">
+      <a href="#projects" data-view="projects">Projects</a>
+      <a href="#resume" data-view="resume">Resume</a>
+      <a href="#contact" data-view="contact">Contact</a>
     </nav>
-    <p class="clock">Germany <time id="clock">--:--</time></p>
+    <p class="clock">Munich <time id="clock">--:--</time></p>
   </div>
 </header>
 
-<main id="top">
+<main id="main">
+<!-- ===================== Projects ===================== -->
+<div class="view" id="view-projects" data-view="projects">
   <section class="hero" aria-labelledby="name">
     <div class="wrap">
       <h1 class="name" id="name">Utkarsh Singh</h1>
       <div class="intro">
-        <p class="lede">AI engineer. I build agents, real-time machine learning and vision-language models, and take them all the way to production.</p>
+        <p class="lede">AI engineer interested in agentic systems, real-time machine learning and <span class="nw">vision-language</span> models.</p>
         <p class="reach">
           <a href="https://github.com/utkarshkingh">GitHub</a>
           <a href="https://linkedin.com/in/utkarsh1111">LinkedIn</a>
-          <a href="mailto:theutkarshsingh@gmail.com">theutkarshsingh@gmail.com</a>
+          <a href="#contact">Contact</a>
         </p>
       </div>
     </div>
-    <div class="band" aria-hidden="true"><canvas id="band"></canvas></div>
+    <div class="band" id="band-box" aria-hidden="true"><canvas id="band"></canvas></div>
     <div class="wrap" id="work">
-      <ul class="toc" aria-label="Selected work">
-        <li><a href="#fraud" data-sig="fraud"><span class="t">Real-time fraud detection</span><span class="d">Streaming ML that scores every transaction and retrains daily</span></a></li>
-        <li><a href="#trading" data-sig="trading"><span class="t">Agentic trading analyst</span><span class="d">A LangGraph agent that reads the market and makes a call</span></a></li>
-        <li><a href="#diagram" data-sig="diagram"><span class="t">Diagram to code</span><span class="d">Llama 3.2 Vision fine-tuned to turn process diagrams into code</span></a></li>
+      <ul class="toc" aria-label="Projects on this page">
+        <li><a href="#fraud" data-sig="fraud"><span class="t">Real-time fraud detection</span><span class="d">Finds fraud in a stream of card payments as it happens</span></a></li>
+        <li><a href="#trading" data-sig="trading"><span class="t">Agentic trading bot</span><span class="d">An AI agent that analyses stocks and places orders</span></a></li>
+        <li><a href="#diagram" data-sig="diagram"><span class="t">Diagram to code</span><span class="d">A vision model that turns process diagrams into code</span></a></li>
       </ul>
     </div>
   </section>
@@ -65,55 +78,56 @@
         <canvas class="seal" data-sig="fraud" aria-hidden="true"></canvas>
         <div class="p-text">
           <h2 id="fraud-t">Real-time fraud detection</h2>
-          <p>Card transactions stream through Kafka and are scored by an XGBoost model the moment they arrive. Airflow retrains the model every day, so it keeps up as fraud patterns shift.</p>
-          <a class="gh" href="https://github.com/utkarshkingh/AI-Financial_FraudDetection"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
+          <p>Every card payment streams through Kafka into Spark, where an XGBoost model scores it the moment it arrives. Suspicious ones become alerts, and the model retrains itself every day as fraud patterns shift.</p>
         </div>
-        <dl class="facts">
-          <div><dt>Model</dt><dd>XGBoost with SMOTE balancing, tuned on F2 so recall counts double</dd></div>
-          <div><dt>Catches</dt><dd>Account takeover, card testing, merchant collusion, geographic anomalies</dd></div>
-          <div><dt>Stack</dt><dd>Kafka, Spark Structured Streaming, MLflow, Airflow, MinIO, Docker</dd></div>
-        </dl>
+        <aside class="p-side">
+          <p class="built"><span>Built with</span> Kafka on Confluent Cloud, Spark, XGBoost, Airflow, MLflow, MinIO, PostgreSQL, Docker</p>
+          <a class="gh" href="https://github.com/utkarshkingh/AI-Financial_FraudDetection"><svg aria-hidden="true"><use href="#i-code"/></svg>Code on GitHub</a>
+        </aside>
       </header>
 
       <div class="plate" id="fx">
         <div class="micro" aria-hidden="true"></div>
-        <div class="p-bar">
-          <p class="status live" id="fx-status"><span class="dot"></span><span><span class="count" id="fx-n">0</span> transactions scored, <span class="count" id="fx-a">0</span> alerts</span></p>
-          <div class="ctl"><button class="btn" id="fx-play" type="button" aria-pressed="false">Pause stream</button></div>
+        <div class="p-bar fx-bar">
+          <div class="big">
+            <p class="live" id="fx-live"><span class="dot"></span>Live, simulated load</p>
+            <p class="fig-n"><b id="fx-rate">1.20M</b><span>transactions every second</span></p>
+            <p class="fig-n"><b id="fx-flag" class="rose">19K</b><span>flagged as fraud every second</span></p>
+          </div>
+          <div class="ctl"><button class="btn" id="fx-play" type="button" aria-pressed="false">Pause</button></div>
         </div>
 
-        <div class="pipe" id="fx-pipe">
-          <div class="node" data-n="0"><b>Producer</b><span>Card transactions</span></div>
-          <div class="node" data-n="1"><b>Kafka</b><span>SASL/SSL topic</span></div>
-          <div class="node" data-n="2"><b>Spark + XGBoost</b><span>Scores each event</span></div>
-          <div class="node alert" data-n="3"><b>Alerts</b><span>fraud_predictions</span></div>
-          <div class="node sub n-air"><b>Airflow</b><span>Retrains daily</span></div>
-          <div class="node sub n-mlf"><b>MLflow</b><span>Model registry</span></div>
+        <div class="pipeline" id="fx-flow">
+          <canvas class="pipe-cv" id="fx-cv" aria-hidden="true"></canvas>
+          <div class="nd n-src"><svg aria-hidden="true"><use href="#i-card"/></svg><p><b>Card payments</b><span>Python producer</span></p></div>
+          <div class="nd n-kafka"><svg aria-hidden="true"><use href="#i-stream"/></svg><p><b>Kafka</b><span>Confluent Cloud on AWS</span></p></div>
+          <div class="nd n-spark"><svg aria-hidden="true"><use href="#i-cluster"/></svg><p><b>Spark + XGBoost</b><span>Scores every payment</span></p></div>
+          <div class="outs">
+            <div class="nd n-ok"><svg aria-hidden="true"><use href="#i-check"/></svg><p><b>Approved</b></p></div>
+            <div class="nd n-alert"><svg aria-hidden="true"><use href="#i-alert"/></svg><p><b>Fraud alert</b><span>Sent for review</span></p></div>
+          </div>
+          <div class="nd sub n-air"><svg aria-hidden="true"><use href="#i-schedule"/></svg><p><b>Airflow</b><span>Retrains daily</span></p></div>
+          <div class="nd sub n-mlf"><svg aria-hidden="true"><use href="#i-registry"/></svg><p><b>MLflow</b><span>Serves the newest model</span></p></div>
         </div>
 
         <div class="fx-grid">
           <div>
-            <table class="feed" aria-describedby="fx-cap">
-              <caption class="sr">Most recent transactions, newest first</caption>
-              <thead><tr><th class="t-time" scope="col">Time</th><th scope="col">Merchant</th><th class="r t-amt" scope="col">Amount</th><th class="t-score" scope="col">Score</th><th class="t-res" scope="col">Result</th></tr></thead>
-              <tbody id="fx-feed"></tbody>
-            </table>
+            <h3>Latest alerts</h3>
+            <ul class="alerts" id="fx-alerts" aria-label="Most recent fraud alerts"></ul>
           </div>
           <div class="side">
-            <h3>Score distribution</h3>
-            <div class="legend"><span><i style="--k:var(--ink-3)"></i>Legitimate</span><span><i style="--k:var(--rose)"></i>Fraud</span><span>Each scaled to its own peak</span></div>
-            <div class="fig dist"><canvas id="fx-dist" aria-label="Histogram of fraud scores with the alert threshold" role="img"></canvas></div>
-            <label class="thr" for="fx-thr"><span>Alert threshold</span><input type="range" id="fx-thr" min="0.05" max="0.95" step="0.01" value="0.60"><output id="fx-thr-o" for="fx-thr">0.60</output></label>
+            <h3>How strict should the model be?</h3>
+            <div class="fig dist"><canvas id="fx-dist" role="img" aria-label="Fraud scores of normal and fraudulent payments, with the alert threshold"></canvas></div>
+            <div class="legend"><span><i style="--k:var(--ink-3)"></i>Normal payments</span><span><i style="--k:var(--rose)"></i>Fraud</span></div>
+            <label class="thr" for="fx-thr"><span>Alert above</span><input type="range" id="fx-thr" min="0.05" max="0.95" step="0.01" value="0.60"><output id="fx-thr-o" for="fx-thr">0.60</output></label>
             <div class="stats">
-              <div class="stat"><b id="fx-p">0%</b><span>Precision</span></div>
-              <div class="stat"><b id="fx-r">0%</b><span>Recall</span></div>
-              <div class="stat"><b id="fx-k">0</b><span>Alerts per 1,000</span></div>
+              <div class="stat"><b id="fx-r">0%</b><span>of fraud caught</span></div>
+              <div class="stat"><b id="fx-p">0%</b><span>of alerts are real fraud</span></div>
             </div>
-            <ul class="pats" id="fx-pats" aria-label="Share of each fraud pattern caught"></ul>
           </div>
         </div>
       </div>
-      <p class="cap" id="fx-cap">Simulated in your browser using the repo’s four fraud patterns, with fraud raised to about 8% of traffic so it shows up (real streams run at 1–2%). 0.60 is the threshold the production inference job uses; drag it to trade false alarms for missed fraud.</p>
+      <p class="cap">Simulated in your browser with the repo’s fraud patterns. Drag the threshold: lower catches more fraud but raises more false alarms.</p>
     </div>
   </section>
 
@@ -123,56 +137,56 @@
       <header class="p-head">
         <canvas class="seal" data-sig="trading" aria-hidden="true"></canvas>
         <div class="p-text">
-          <h2 id="trading-t">Agentic trading analyst</h2>
-          <p>A LangGraph agent with 24 tools runs technical, fundamental, sentiment and risk analysis on NSE, BSE and global stocks, then streams its call as live UI to a desktop and an Android app.</p>
-          <a class="gh" href="https://github.com/utkarshkingh/agentic-trading-bot"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
+          <h2 id="trading-t">Agentic trading bot</h2>
+          <p>A LangGraph agent reads the market, weighs five trading strategies and the risk, then places and manages orders through Zerodha’s Kite MCP server. It runs as a desktop and an Android app, with any LLM.</p>
         </div>
-        <dl class="facts">
-          <div><dt>Agent</dt><dd>LangGraph ReAct loop, any LLM through LiteLLM, live holdings via a Zerodha Kite MCP server</dd></div>
-          <div><dt>Interface</dt><dd>Generative UI over AG-UI and A2UI with CopilotKit; Windows and Android from one codebase with Tauri 2</dd></div>
-          <div><dt>Stack</dt><dd>FastAPI, LangGraph, LiteLLM, pandas-ta, Next.js, Tauri</dd></div>
-        </dl>
+        <aside class="p-side">
+          <p class="built"><span>Built with</span> LangGraph, FastAPI, LiteLLM, Kite MCP, CopilotKit, Next.js, Tauri</p>
+          <a class="gh" href="https://github.com/utkarshkingh/agentic-trading-bot"><svg aria-hidden="true"><use href="#i-code"/></svg>Code on GitHub</a>
+        </aside>
       </header>
 
       <div class="plate" id="tr">
         <div class="micro" aria-hidden="true"></div>
         <div class="p-bar">
-          <div class="seg" role="group" aria-label="Market regime">
-            <button type="button" data-reg="up" aria-pressed="true">Uptrend</button>
-            <button type="button" data-reg="range" aria-pressed="false">Range-bound</button>
-            <button type="button" data-reg="down" aria-pressed="false">Sell-off</button>
+          <div class="seg" role="group" aria-label="Market">
+            <button type="button" data-reg="up" aria-pressed="true">Rising</button>
+            <button type="button" data-reg="range" aria-pressed="false">Sideways</button>
+            <button type="button" data-reg="down" aria-pressed="false">Falling</button>
           </div>
           <div class="ctl">
-            <button class="btn" id="tr-new" type="button">New sample</button>
+            <button class="btn" id="tr-new" type="button">New market</button>
             <button class="btn primary" id="tr-run" type="button">Run the agent</button>
           </div>
         </div>
         <div class="tr-grid">
           <div class="tr-left">
-            <div class="legend"><span><i class="ln" style="--k:var(--ink)"></i>Price, indexed to 100</span><span><i class="ln" style="--k:var(--blue)"></i>EMA 21</span><span><i class="dash" style="--k:var(--blue)"></i>EMA 55</span><span><i style="--k:var(--blue-soft)"></i>Bollinger 20, 2σ</span></div>
-            <div class="fig chart" id="tr-chart"><svg id="tr-svg" role="img" aria-label="Simulated price chart for one year"></svg><div class="tip" id="tr-tip"></div></div>
+            <div class="legend tr-legend"><span><i style="--k:var(--blue)"></i>Up day</span><span><i style="--k:var(--rose)"></i>Down day</span><span><i class="ln" style="--k:var(--ink-2)"></i>21-day average</span><span><i class="tri up"></i>Buy</span><span><i class="tri dn"></i>Sell</span></div>
+            <div class="fig chart" id="tr-chart"><svg id="tr-svg" role="img" aria-label="Six months of simulated daily prices with the agent's trades"></svg><div class="tip" id="tr-tip"></div></div>
+            <div class="orders">
+              <h3>Orders <span id="tr-summary"></span></h3>
+              <table class="blotter">
+                <thead><tr><th scope="col">When</th><th scope="col">Order</th><th scope="col" class="r c-sh">Shares</th><th scope="col" class="r">Price</th><th scope="col">Status</th></tr></thead>
+                <tbody id="tr-orders"></tbody>
+              </table>
+            </div>
           </div>
           <div class="tr-panel">
-            <h3>Agent trace</h3>
-            <ol class="trace" id="tr-trace">
-              <li><span class="st"></span><code>get_historical_ohlcv</code><span class="m">250 daily bars</span></li>
-              <li><span class="st"></span><code>compute_technical_analysis</code><span class="m">5 strategies</span></li>
-              <li><span class="st"></span><code>compute_risk_metrics</code><span class="m">VaR, Sharpe</span></li>
-              <li><span class="st"></span><code>render_a2ui</code><span class="m">Signal card</span></li>
+            <p class="kicker">Today’s decision</p>
+            <div class="verdict" aria-live="polite"><b id="tr-dec" class="neutral">Wait</b><span id="tr-conf"></span></div>
+            <div class="levels" id="tr-levels"></div>
+            <h3 class="how">How the agent decided</h3>
+            <ol class="steps" id="tr-steps">
+              <li data-s="0"><span class="st"></span><div><b>Read the prices</b><code>get_historical_ohlcv</code><p class="sub">One year of daily candles</p></div></li>
+              <li data-s="1"><span class="st"></span><div><b>Ran five strategies</b><code>compute_technical_analysis</code>
+                <ul class="algos" id="tr-algos"></ul></div></li>
+              <li data-s="2"><span class="st"></span><div><b>Checked the risk</b><code>compute_risk_metrics</code><p class="sub" id="tr-risk"></p></div></li>
+              <li data-s="3"><span class="st"></span><div><b>Managed the orders</b><code>place_order</code><p class="sub" id="tr-order"></p></div></li>
             </ol>
-            <div class="verdict" aria-live="polite"><b id="tr-sig" class="neutral">Neutral</b><span id="tr-conf">0% confidence</span></div>
-            <ul class="strats" id="tr-strats"></ul>
-            <p class="hint" id="tr-hint">Tap a strategy to override its signal and watch the weighted vote change.</p>
-            <div class="risk">
-              <div><b id="tr-var">0%</b><span>1-day VaR, 95%</span></div>
-              <div><b id="tr-shp">0</b><span>Sharpe</span></div>
-              <div><b id="tr-mdd">0%</b><span>Max drawdown</span></div>
-              <div><b id="tr-vol">0%</b><span>Volatility, annual</span></div>
-            </div>
           </div>
         </div>
       </div>
-      <p class="cap">Prices are simulated, not market data. The signals are computed live with the same rules and weights as the repo’s <code>compute_technical_analysis</code>. The app also weighs fundamentals, news sentiment and your real portfolio. Not financial advice.</p>
+      <p class="cap">Paper trading on simulated prices, re-running the agent every day. Strategies, price levels, stop-loss and position size follow the rules in the repo. Not financial advice.</p>
     </div>
   </section>
 
@@ -184,13 +198,11 @@
         <div class="p-text">
           <h2 id="diagram-t">Diagram to code</h2>
           <p>Fine-tuned Llama 3.2 Vision to read BPMN process diagrams and write them out as structured code, then compared supervised fine-tuning with DPO to see which makes the model more reliable.</p>
-          <a class="gh" href="https://github.com/utkarshkingh/bpmncoder_llama3.2-vision_finetuned"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
         </div>
-        <dl class="facts">
-          <div><dt>Task</dt><dd>Image of a process diagram in, BPMN 2.0 process code out</dd></div>
-          <div><dt>Training</dt><dd>LoRA adapters; supervised fine-tuning compared with preference tuning (DPO)</dd></div>
-          <div><dt>Stack</dt><dd>PyTorch, Hugging Face Transformers, PEFT</dd></div>
-        </dl>
+        <aside class="p-side">
+          <p class="built"><span>Built with</span> PyTorch, Hugging Face Transformers, PEFT with LoRA, DPO</p>
+          <a class="gh" href="https://huggingface.co/utkarshkingh"><svg aria-hidden="true"><use href="#i-ext"/></svg>Models on Hugging Face</a>
+        </aside>
       </header>
 
       <div class="plate" id="dg">
@@ -221,41 +233,104 @@
       <h2 class="sec-t" id="more-t">More work</h2>
       <ul class="list">
         <li>
-          <h3>Agent-to-Agent service template</h3>
-          <p>A FastAPI starting point for agents that speak Google’s A2A protocol, with Azure AD sign-in, security headers, a full test suite and a non-root Docker image.</p>
-          <p class="meta">Python, FastAPI<br><a href="https://github.com/utkarshkingh/fastapi-A2A">fastapi-A2A</a></p>
+          <h3>Muscle-signal intent detection</h3>
+          <p>Decodes sEMG muscle signals in real time to control a lower-limb prosthetic, at 94% F1 and 30 ms latency.</p>
+          <p class="meta">PyTorch</p>
         </li>
         <li>
-          <h3>Brain-signal movement detection</h3>
-          <p>Reads brain signals to drive a prosthetic leg, classifying movement intent at 94% F1 within 30 ms so the device reacts almost instantly.</p>
-          <p class="meta">PyTorch, signal processing<br>FAU N² Lab</p>
+          <h3>Agent-to-Agent service template</h3>
+          <p>A FastAPI starting point for agents that speak the A2A protocol, with Azure AD sign-in, tests and Docker.</p>
+          <p class="meta"><a href="https://github.com/utkarshkingh/fastapi-A2A">fastapi-A2A</a></p>
         </li>
         <li>
           <h3>LangGraph, step by step</h3>
-          <p>Seven notebooks that build up from a one-node graph to a local chat agent with memory, running on Ollama.</p>
-          <p class="meta">LangGraph, Ollama<br><a href="https://github.com/utkarshkingh/langgraph-basics-notebooks">langgraph-basics-notebooks</a></p>
+          <p>Seven notebooks that build up from a one-node graph to a local chat agent with memory.</p>
+          <p class="meta"><a href="https://github.com/utkarshkingh/langgraph-basics-notebooks">langgraph-basics-notebooks</a></p>
         </li>
         <li>
           <h3>Variational autoencoder for glyphs</h3>
-          <p>Compresses font images into a latent space and generates new ones, trained on the UCI character font dataset.</p>
-          <p class="meta">PyTorch<br><a href="https://github.com/utkarshkingh/GENAI_VAE">GENAI_VAE</a></p>
+          <p>Compresses font images into a latent space and generates new ones.</p>
+          <p class="meta"><a href="https://github.com/utkarshkingh/GENAI_VAE">GENAI_VAE</a></p>
         </li>
       </ul>
     </div>
   </section>
+</div>
 
-  <section class="contact" id="contact" aria-labelledby="contact-t">
-    <div class="wrap">
-      <h2 class="sec-t" id="contact-t">Get in touch</h2>
-      <a class="mail" href="mailto:theutkarshsingh@gmail.com">theutkarshsingh@gmail.com</a>
-      <div class="c-row">
-        <button class="btn" id="copy" type="button">Copy email</button>
-        <a class="btn" href="https://linkedin.com/in/utkarsh1111">LinkedIn</a>
-        <a class="btn" href="https://github.com/utkarshkingh">GitHub</a>
-        <span class="toast" id="toast" aria-live="polite"></span>
-      </div>
+<!-- ===================== Resume ===================== -->
+<div class="view" id="view-resume" data-view="resume" hidden>
+  <section class="cv wrap" aria-labelledby="cv-t">
+    <div class="cv-head">
+      <h1 class="page-t" id="cv-t">Resume</h1>
+      <p class="cv-meta">AI engineer in Munich</p>
+    </div>
+
+    <div class="cv-block">
+      <h2>Experience</h2>
+      <div class="cv-axis" aria-hidden="true"><span></span><span class="ticks" id="cv-ticks"></span><span></span></div>
+      <ol class="cv-list">
+        <li class="cv-row now" data-from="2026-08" data-to="now">
+          <span class="cv-mark" data-mono="RB" data-sig="0"></span>
+          <div class="cv-who"><h3>Roland Berger</h3><p>AI Engineer, internship</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">Aug 2026 – present<span>Munich</span></p>
+        </li>
+        <li class="cv-row" data-from="2025-12" data-to="2026-07">
+          <span class="cv-mark" data-mono="S" data-sig="1"></span>
+          <div class="cv-who"><h3>Siemens AG</h3><p>AI Software Engineer, working student</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">Dec 2025 – Jul 2026<span>Erlangen</span></p>
+        </li>
+        <li class="cv-row" data-from="2024-05" data-to="2025-11">
+          <span class="cv-mark" data-mono="SH" data-sig="2"></span>
+          <div class="cv-who"><h3>Siemens Healthineers</h3><p>Software Engineering, working student</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">May 2024 – Nov 2025<span>Forchheim</span></p>
+        </li>
+        <li class="cv-row" data-from="2020-12" data-to="2022-09">
+          <span class="cv-mark" data-mono="JSW" data-sig="3"></span>
+          <div class="cv-who"><h3>JSW Group</h3><p>Assistant Manager, Projects and Business Intelligence</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">Dec 2020 – Sep 2022<span>Mumbai</span></p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="cv-block">
+      <h2>Education</h2>
+      <ol class="cv-list">
+        <li class="cv-row edu" data-from="2022-10" data-to="2026-07">
+          <span class="cv-mark" data-mono="FAU" data-sig="4"></span>
+          <div class="cv-who"><h3>Friedrich-Alexander-Universität Erlangen-Nürnberg</h3><p>MSc Computational Engineering, Computer Science</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">Oct 2022 – Jul 2026<span>Erlangen</span></p>
+        </li>
+        <li class="cv-row edu" data-from="2016-08" data-to="2020-10">
+          <span class="cv-mark" data-mono="KJS" data-sig="5"></span>
+          <div class="cv-who"><h3>K. J. Somaiya College of Engineering</h3><p>BTech Mechanical Engineering</p></div>
+          <span class="cv-bar" aria-hidden="true"><i></i></span>
+          <p class="cv-when">Aug 2016 – Oct 2020<span>Mumbai</span></p>
+        </li>
+      </ol>
     </div>
   </section>
+</div>
+
+<!-- ===================== Contact ===================== -->
+<div class="view" id="view-contact" data-view="contact" hidden>
+  <section class="contact wrap" aria-labelledby="contact-t">
+    <canvas class="seal big-seal" data-sig="contact" aria-hidden="true"></canvas>
+    <h1 class="page-t" id="contact-t">Get in touch</h1>
+    <a class="mail" href="mailto:theutkarshsingh@gmail.com">theutkarshsingh@gmail.com</a>
+    <div class="c-row">
+      <button class="btn" id="copy" type="button">Copy email</button>
+      <a class="btn" href="https://linkedin.com/in/utkarsh1111">LinkedIn</a>
+      <a class="btn" href="https://github.com/utkarshkingh">GitHub</a>
+      <span class="toast" id="toast" aria-live="polite"></span>
+    </div>
+    <p class="c-note">Based in Munich, Germany.</p>
+  </section>
+</div>
 </main>
 
 <footer class="foot">

@@ -206,5 +206,86 @@
     return bars;
   }
 
-  g.TA = { analyse, ensemble, simulate, WEIGHTS, rng };
+  // Swing highs and lows (window 5) and classic pivots, as compute_support_resistance()
+  function levels(bars) {
+    const b = bars.slice(-126), n = b.length, w = 5, price = b[n - 1].c;
+    const sh = [], sl = [];
+    for (let i = w; i < n - w; i++) {
+      let hi = true, lo = true;
+      for (let j = i - w; j <= i + w; j++) {
+        if (b[j].h > b[i].h) hi = false;
+        if (b[j].l < b[i].l) lo = false;
+      }
+      if (hi) sh.push(b[i].h);
+      if (lo) sl.push(b[i].l);
+    }
+    const wk = b.slice(-6, -1);
+    const ph = Math.max(...wk.map(x => x.h)), pl = Math.min(...wk.map(x => x.l)), pc = b[n - 2].c;
+    const pivot = (ph + pl + pc) / 3;
+    return {
+      res: sh.filter(v => v > price).sort((x, y) => x - y),
+      sup: sl.filter(v => v < price).sort((x, y) => y - x),
+      r2: pivot + (ph - pl),
+    };
+  }
+
+  // Stop distance and position size, as suggest_position_size() (moderate risk)
+  function sizing(bars, capital) {
+    const c = bars.slice(-252).map(x => x.c);
+    const r = c.slice(1).map((v, i) => v / c[i] - 1);
+    const vol = sd(r) * Math.sqrt(252);
+    const cap = .18 * (vol < .15 ? 1 : vol < .25 ? .8 : vol < .35 ? .6 : .4);
+    const up = r.filter(v => v > 0), dn = r.filter(v => v < 0);
+    const win = up.length / r.length;
+    const aw = up.length ? mean(up) : .01, al = dn.length ? Math.abs(mean(dn)) : .01;
+    const kelly = Math.max(0, Math.min(win / al - (1 - win) / aw, .2));
+    const alloc = Math.min(cap, kelly > 0 ? kelly : cap);
+    const price = c[c.length - 1];
+    return { stopPct: (vol / Math.sqrt(12)) * 2, qty: Math.max(1, Math.floor((capital * alloc) / price)) };
+  }
+
+  // Walk-forward paper trading: the agent runs once per day on the data it had then.
+  // Long only (cash equities). Entry at market on a bullish call with 50%+ confidence,
+  // then a take-profit at the nearest resistance and a stop-loss; exit early on a bearish call.
+  function paperTrade(bars, from, capital = 1000000) {
+    const orders = [], trades = [];
+    let pos = null, last = null;
+    for (let t = from; t < bars.length; t++) {
+      const hist = bars.slice(0, t + 1), bar = bars[t];
+      if (pos && t > pos.i) {
+        let exit = null;
+        if (bar.l <= pos.stop) exit = { px: Math.min(pos.stop, bar.o), why: 'stop' };
+        else if (bar.h >= pos.target) exit = { px: Math.max(pos.target, bar.o), why: 'target' };
+        if (exit) {
+          pos.oTarget.status = exit.why === 'target' ? 'Filled' : 'Cancelled';
+          pos.oStop.status = exit.why === 'stop' ? 'Filled' : 'Cancelled';
+          (exit.why === 'target' ? pos.oTarget : pos.oStop).px = exit.px;
+          pos.oTarget.t = t; pos.oStop.t = t;
+          trades.push({ ...pos, exit: exit.px, exitT: t, why: exit.why, ret: exit.px / pos.entry - 1 });
+          pos = null;
+        }
+      }
+      const a = analyse(hist), e = ensemble(a.signals);
+      last = { t, a, e };
+      if (pos && e.overall === 'bearish') {
+        pos.oTarget.status = 'Cancelled'; pos.oStop.status = 'Cancelled';
+        pos.oTarget.t = t; pos.oStop.t = t;
+        orders.push({ t, side: 'Sell', type: 'Market', qty: pos.qty, px: bar.c, status: 'Filled' });
+        trades.push({ ...pos, exit: bar.c, exitT: t, why: 'signal', ret: bar.c / pos.entry - 1 });
+        pos = null;
+      } else if (!pos && e.overall === 'bullish' && e.confidence >= 50) {
+        const lv = levels(hist), sz = sizing(hist, capital), entry = bar.c;
+        const target = lv.res.find(v => v > entry * 1.01) || (lv.r2 > entry * 1.01 ? lv.r2 : entry * (1 + sz.stopPct));
+        const stop = entry * (1 - sz.stopPct);
+        orders.push({ t, side: 'Buy', type: 'Market', qty: sz.qty, px: entry, status: 'Filled' });
+        const oTarget = { t, side: 'Sell', type: 'Take profit', qty: sz.qty, px: target, status: 'Open' };
+        const oStop = { t, side: 'Sell', type: 'Stop-loss', qty: sz.qty, px: stop, status: 'Open' };
+        orders.push(oTarget, oStop);
+        pos = { i: t, entry, target, stop, qty: sz.qty, oTarget, oStop };
+      }
+    }
+    return { orders, trades, pos, last };
+  }
+
+  g.TA = { analyse, ensemble, simulate, levels, sizing, paperTrade, WEIGHTS, rng };
 })(typeof window !== 'undefined' ? window : globalThis);
