@@ -23,6 +23,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></symbol>
   <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
   <symbol id="i-stream" viewBox="0 0 24 24"><path d="M3 6.5h5M10 6.5h4M16 6.5h5M3 12h7M12 12h3M17 12h4M3 17.5h3M8 17.5h7M17 17.5h4"/></symbol>
   <symbol id="i-cluster" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="17" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="17" width="4.5" height="4.5" rx="1"/><rect x="17" y="17" width="4.5" height="4.5" rx="1"/><path d="M7 7l2 2M17 7l-2 2M7 17l2-2M17 17l-2-2"/></symbol>
@@ -270,8 +271,14 @@
 <div class="view" id="view-resume" data-view="resume" hidden>
   <section class="cv wrap" aria-labelledby="cv-t">
     <div class="cv-head">
-      <h1 class="page-t" id="cv-t">Resume</h1>
-      <p class="cv-meta">AI engineer in Munich</p>
+      <div>
+        <h1 class="page-t" id="cv-t">Resume</h1>
+        <p class="cv-meta">AI engineer in Munich</p>
+      </div>
+      <div class="cv-dl">
+        <a class="btn primary" href="assets/Utkarsh_Singh_Resume.pdf" download="Utkarsh_Singh_Resume.pdf"><svg aria-hidden="true"><use href="#i-down"/></svg>Download PDF</a>
+        <a class="btn" href="assets/Utkarsh_Singh_Resume.pdf" target="_blank" rel="noopener">View PDF</a>
+      </div>
     </div>
 
     <div class="cv-block">

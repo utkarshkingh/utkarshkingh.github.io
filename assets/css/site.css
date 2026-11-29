@@ -455,8 +455,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 /* ---------- Resume ---------- */
 .page-t { font-size: clamp(36px, 5.4vw, 72px); line-height: 1; font-weight: 540; font-stretch: 120%; letter-spacing: -.04em; }
 .cv { padding-block: clamp(36px, 6vw, 80px) clamp(56px, 7vw, 96px); }
-.cv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; }
-.cv-meta { color: var(--ink-2); font-size: 17px; }
+.cv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; }
+.cv-meta { color: var(--ink-2); font-size: 17px; margin-top: 10px; }
+.cv-dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-dl .btn { text-decoration: none; min-height: 44px; padding: 0 16px; }
+.cv-dl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cv-block { margin-top: clamp(28px, 4vw, 48px); }
 .cv-block h2 { font-size: 15px; font-weight: 580; color: var(--ink-2); padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .cv-list { padding-top: 6px; }
