@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Utkarsh Singh, AI engineer</title>
+<meta name="description" content="Selected work by Utkarsh Singh: real-time fraud detection, an agentic trading analyst, and a vision model fine-tuned to turn process diagrams into code.">
+<meta name="author" content="Utkarsh Singh">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Utkarsh Singh, AI engineer">
+<meta property="og:description" content="Real-time fraud detection, an agentic trading analyst, and a vision model that turns process diagrams into code. With live demos.">
+<meta property="og:url" content="https://utkarshkingh.github.io/">
+<meta property="og:image" content="https://utkarshkingh.github.io/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://utkarshkingh.github.io/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol></svg>
+<a class="skip" href="#work">Skip to work</a>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">Utkarsh Singh</a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#more">More</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <p class="clock">Germany <time id="clock">--:--</time></p>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="name">
+    <div class="wrap">
+      <h1 class="name" id="name">Utkarsh Singh</h1>
+      <div class="intro">
+        <p class="lede">AI engineer. I build agents, real-time machine learning and vision-language models, and take them all the way to production.</p>
+        <p class="reach">
+          <a href="https://github.com/utkarshkingh">GitHub</a>
+          <a href="https://linkedin.com/in/utkarsh1111">LinkedIn</a>
+          <a href="mailto:theutkarshsingh@gmail.com">theutkarshsingh@gmail.com</a>
+        </p>
+      </div>
+    </div>
+    <div class="band" aria-hidden="true"><canvas id="band"></canvas></div>
+    <div class="wrap" id="work">
+      <ul class="toc" aria-label="Selected work">
+        <li><a href="#fraud" data-sig="fraud"><span class="t">Real-time fraud detection</span><span class="d">Streaming ML that scores every transaction and retrains daily</span></a></li>
+        <li><a href="#trading" data-sig="trading"><span class="t">Agentic trading analyst</span><span class="d">A LangGraph agent that reads the market and makes a call</span></a></li>
+        <li><a href="#diagram" data-sig="diagram"><span class="t">Diagram to code</span><span class="d">Llama 3.2 Vision fine-tuned to turn process diagrams into code</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Fraud detection -->
+  <section class="project" id="fraud" aria-labelledby="fraud-t">
+    <div class="wrap">
+      <header class="p-head">
+        <canvas class="seal" data-sig="fraud" aria-hidden="true"></canvas>
+        <div class="p-text">
+          <h2 id="fraud-t">Real-time fraud detection</h2>
+          <p>Card transactions stream through Kafka and are scored by an XGBoost model the moment they arrive. Airflow retrains the model every day, so it keeps up as fraud patterns shift.</p>
+          <a class="gh" href="https://github.com/utkarshkingh/AI-Financial_FraudDetection"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
+        </div>
+        <dl class="facts">
+          <div><dt>Model</dt><dd>XGBoost with SMOTE balancing, tuned on F2 so recall counts double</dd></div>
+          <div><dt>Catches</dt><dd>Account takeover, card testing, merchant collusion, geographic anomalies</dd></div>
+          <div><dt>Stack</dt><dd>Kafka, Spark Structured Streaming, MLflow, Airflow, MinIO, Docker</dd></div>
+        </dl>
+      </header>
+
+      <div class="plate" id="fx">
+        <div class="micro" aria-hidden="true"></div>
+        <div class="p-bar">
+          <p class="status live" id="fx-status"><span class="dot"></span><span><span class="count" id="fx-n">0</span> transactions scored, <span class="count" id="fx-a">0</span> alerts</span></p>
+          <div class="ctl"><button class="btn" id="fx-play" type="button" aria-pressed="false">Pause stream</button></div>
+        </div>
+
+        <div class="pipe" id="fx-pipe">
+          <div class="node" data-n="0"><b>Producer</b><span>Card transactions</span></div>
+          <div class="node" data-n="1"><b>Kafka</b><span>SASL/SSL topic</span></div>
+          <div class="node" data-n="2"><b>Spark + XGBoost</b><span>Scores each event</span></div>
+          <div class="node alert" data-n="3"><b>Alerts</b><span>fraud_predictions</span></div>
+          <div class="node sub n-air"><b>Airflow</b><span>Retrains daily</span></div>
+          <div class="node sub n-mlf"><b>MLflow</b><span>Model registry</span></div>
+        </div>
+
+        <div class="fx-grid">
+          <div>
+            <table class="feed" aria-describedby="fx-cap">
+              <caption class="sr">Most recent transactions, newest first</caption>
+              <thead><tr><th class="t-time" scope="col">Time</th><th scope="col">Merchant</th><th class="r t-amt" scope="col">Amount</th><th class="t-score" scope="col">Score</th><th class="t-res" scope="col">Result</th></tr></thead>
+              <tbody id="fx-feed"></tbody>
+            </table>
+          </div>
+          <div class="side">
+            <h3>Score distribution</h3>
+            <div class="legend"><span><i style="--k:var(--ink-3)"></i>Legitimate</span><span><i style="--k:var(--rose)"></i>Fraud</span><span>Each scaled to its own peak</span></div>
+            <div class="fig dist"><canvas id="fx-dist" aria-label="Histogram of fraud scores with the alert threshold" role="img"></canvas></div>
+            <label class="thr" for="fx-thr"><span>Alert threshold</span><input type="range" id="fx-thr" min="0.05" max="0.95" step="0.01" value="0.60"><output id="fx-thr-o" for="fx-thr">0.60</output></label>
+            <div class="stats">
+              <div class="stat"><b id="fx-p">0%</b><span>Precision</span></div>
+              <div class="stat"><b id="fx-r">0%</b><span>Recall</span></div>
+              <div class="stat"><b id="fx-k">0</b><span>Alerts per 1,000</span></div>
+            </div>
+            <ul class="pats" id="fx-pats" aria-label="Share of each fraud pattern caught"></ul>
+          </div>
+        </div>
+      </div>
+      <p class="cap" id="fx-cap">Simulated in your browser using the repo’s four fraud patterns, with fraud raised to about 8% of traffic so it shows up (real streams run at 1–2%). 0.60 is the threshold the production inference job uses; drag it to trade false alarms for missed fraud.</p>
+    </div>
+  </section>
+
+  <!-- Agentic trading -->
+  <section class="project" id="trading" aria-labelledby="trading-t">
+    <div class="wrap">
+      <header class="p-head">
+        <canvas class="seal" data-sig="trading" aria-hidden="true"></canvas>
+        <div class="p-text">
+          <h2 id="trading-t">Agentic trading analyst</h2>
+          <p>A LangGraph agent with 24 tools runs technical, fundamental, sentiment and risk analysis on NSE, BSE and global stocks, then streams its call as live UI to a desktop and an Android app.</p>
+          <a class="gh" href="https://github.com/utkarshkingh/agentic-trading-bot"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
+        </div>
+        <dl class="facts">
+          <div><dt>Agent</dt><dd>LangGraph ReAct loop, any LLM through LiteLLM, live holdings via a Zerodha Kite MCP server</dd></div>
+          <div><dt>Interface</dt><dd>Generative UI over AG-UI and A2UI with CopilotKit; Windows and Android from one codebase with Tauri 2</dd></div>
+          <div><dt>Stack</dt><dd>FastAPI, LangGraph, LiteLLM, pandas-ta, Next.js, Tauri</dd></div>
+        </dl>
+      </header>
+
+      <div class="plate" id="tr">
+        <div class="micro" aria-hidden="true"></div>
+        <div class="p-bar">
+          <div class="seg" role="group" aria-label="Market regime">
+            <button type="button" data-reg="up" aria-pressed="true">Uptrend</button>
+            <button type="button" data-reg="range" aria-pressed="false">Range-bound</button>
+            <button type="button" data-reg="down" aria-pressed="false">Sell-off</button>
+          </div>
+          <div class="ctl">
+            <button class="btn" id="tr-new" type="button">New sample</button>
+            <button class="btn primary" id="tr-run" type="button">Run the agent</button>
+          </div>
+        </div>
+        <div class="tr-grid">
+          <div class="tr-left">
+            <div class="legend"><span><i class="ln" style="--k:var(--ink)"></i>Price, indexed to 100</span><span><i class="ln" style="--k:var(--blue)"></i>EMA 21</span><span><i class="dash" style="--k:var(--blue)"></i>EMA 55</span><span><i style="--k:var(--blue-soft)"></i>Bollinger 20, 2σ</span></div>
+            <div class="fig chart" id="tr-chart"><svg id="tr-svg" role="img" aria-label="Simulated price chart for one year"></svg><div class="tip" id="tr-tip"></div></div>
+          </div>
+          <div class="tr-panel">
+            <h3>Agent trace</h3>
+            <ol class="trace" id="tr-trace">
+              <li><span class="st"></span><code>get_historical_ohlcv</code><span class="m">250 daily bars</span></li>
+              <li><span class="st"></span><code>compute_technical_analysis</code><span class="m">5 strategies</span></li>
+              <li><span class="st"></span><code>compute_risk_metrics</code><span class="m">VaR, Sharpe</span></li>
+              <li><span class="st"></span><code>render_a2ui</code><span class="m">Signal card</span></li>
+            </ol>
+            <div class="verdict" aria-live="polite"><b id="tr-sig" class="neutral">Neutral</b><span id="tr-conf">0% confidence</span></div>
+            <ul class="strats" id="tr-strats"></ul>
+            <p class="hint" id="tr-hint">Tap a strategy to override its signal and watch the weighted vote change.</p>
+            <div class="risk">
+              <div><b id="tr-var">0%</b><span>1-day VaR, 95%</span></div>
+              <div><b id="tr-shp">0</b><span>Sharpe</span></div>
+              <div><b id="tr-mdd">0%</b><span>Max drawdown</span></div>
+              <div><b id="tr-vol">0%</b><span>Volatility, annual</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">Prices are simulated, not market data. The signals are computed live with the same rules and weights as the repo’s <code>compute_technical_analysis</code>. The app also weighs fundamentals, news sentiment and your real portfolio. Not financial advice.</p>
+    </div>
+  </section>
+
+  <!-- Diagram to code -->
+  <section class="project" id="diagram" aria-labelledby="diagram-t">
+    <div class="wrap">
+      <header class="p-head">
+        <canvas class="seal" data-sig="diagram" aria-hidden="true"></canvas>
+        <div class="p-text">
+          <h2 id="diagram-t">Diagram to code</h2>
+          <p>Fine-tuned Llama 3.2 Vision to read BPMN process diagrams and write them out as structured code, then compared supervised fine-tuning with DPO to see which makes the model more reliable.</p>
+          <a class="gh" href="https://github.com/utkarshkingh/bpmncoder_llama3.2-vision_finetuned"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-gh"/></svg>Code on GitHub</a>
+        </div>
+        <dl class="facts">
+          <div><dt>Task</dt><dd>Image of a process diagram in, BPMN 2.0 process code out</dd></div>
+          <div><dt>Training</dt><dd>LoRA adapters; supervised fine-tuning compared with preference tuning (DPO)</dd></div>
+          <div><dt>Stack</dt><dd>PyTorch, Hugging Face Transformers, PEFT</dd></div>
+        </dl>
+      </header>
+
+      <div class="plate" id="dg">
+        <div class="micro" aria-hidden="true"></div>
+        <div class="p-bar">
+          <div class="seg" role="group" aria-label="Sample diagram">
+            <button type="button" data-d="0" aria-pressed="true">Invoice<span class="wide"> approval</span></button>
+            <button type="button" data-d="1" aria-pressed="false">Support<span class="wide"> ticket</span></button>
+            <button type="button" data-d="2" aria-pressed="false">Order<span class="wide"> fulfilment</span></button>
+          </div>
+          <div class="ctl"><button class="btn" id="dg-replay" type="button">Read again</button></div>
+        </div>
+        <div class="dg-grid">
+          <div class="dg-view" id="dg-view"><svg id="dg-svg" viewBox="0 0 760 300" role="img" aria-label="BPMN process diagram"></svg></div>
+          <div>
+            <pre class="code" id="dg-code" tabindex="0" aria-label="Generated BPMN code"></pre>
+            <p class="dg-status" id="dg-status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+      <p class="cap">An illustration of the task: the code here is written from the diagram’s structure in your browser, not by the model. Hover a shape or a line to see how they map.</p>
+    </div>
+  </section>
+
+  <!-- More work -->
+  <section class="more" id="more" aria-labelledby="more-t">
+    <div class="wrap">
+      <h2 class="sec-t" id="more-t">More work</h2>
+      <ul class="list">
+        <li>
+          <h3>Agent-to-Agent service template</h3>
+          <p>A FastAPI starting point for agents that speak Google’s A2A protocol, with Azure AD sign-in, security headers, a full test suite and a non-root Docker image.</p>
+          <p class="meta">Python, FastAPI<br><a href="https://github.com/utkarshkingh/fastapi-A2A">fastapi-A2A</a></p>
+        </li>
+        <li>
+          <h3>Brain-signal movement detection</h3>
+          <p>Reads brain signals to drive a prosthetic leg, classifying movement intent at 94% F1 within 30 ms so the device reacts almost instantly.</p>
+          <p class="meta">PyTorch, signal processing<br>FAU N² Lab</p>
+        </li>
+        <li>
+          <h3>LangGraph, step by step</h3>
+          <p>Seven notebooks that build up from a one-node graph to a local chat agent with memory, running on Ollama.</p>
+          <p class="meta">LangGraph, Ollama<br><a href="https://github.com/utkarshkingh/langgraph-basics-notebooks">langgraph-basics-notebooks</a></p>
+        </li>
+        <li>
+          <h3>Variational autoencoder for glyphs</h3>
+          <p>Compresses font images into a latent space and generates new ones, trained on the UCI character font dataset.</p>
+          <p class="meta">PyTorch<br><a href="https://github.com/utkarshkingh/GENAI_VAE">GENAI_VAE</a></p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="contact" id="contact" aria-labelledby="contact-t">
+    <div class="wrap">
+      <h2 class="sec-t" id="contact-t">Get in touch</h2>
+      <a class="mail" href="mailto:theutkarshsingh@gmail.com">theutkarshsingh@gmail.com</a>
+      <div class="c-row">
+        <button class="btn" id="copy" type="button">Copy email</button>
+        <a class="btn" href="https://linkedin.com/in/utkarsh1111">LinkedIn</a>
+        <a class="btn" href="https://github.com/utkarshkingh">GitHub</a>
+        <span class="toast" id="toast" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>© <span id="yr">2026</span> Utkarsh Singh</p>
+    <p>Set in Archivo and JetBrains Mono. <a href="https://github.com/utkarshkingh/utkarshkingh.github.io">Source</a></p>
+  </div>
+</footer>
+
+<script src="assets/js/ta-core.js" defer></script>
+<script src="assets/js/main.js" defer></script>
+<script src="assets/js/fraud.js" defer></script>
+<script src="assets/js/trading.js" defer></script>
+<script src="assets/js/diagram.js" defer></script>
+</body>
+</html>
