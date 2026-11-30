@@ -289,11 +289,13 @@ window.UK = (() => {
     tocLinks.forEach(a => a.classList.toggle('on', a.dataset.sig === name));
     start();
   };
+  // Hover previews are for a mouse; a tap on a phone just scrolls to the project
   tocLinks.forEach(a => {
-    a.addEventListener('pointerenter', () => setSig(a.dataset.sig));
-    a.addEventListener('focus', () => setSig(a.dataset.sig));
-    a.addEventListener('pointerleave', () => setSig('base'));
+    a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setSig(a.dataset.sig); });
+    a.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setSig('base'); });
+    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) setSig(a.dataset.sig); });
     a.addEventListener('blur', () => setSig('base'));
+    a.addEventListener('click', () => { setSig('base'); a.blur(); });
   });
 
   t0 = performance.now();
