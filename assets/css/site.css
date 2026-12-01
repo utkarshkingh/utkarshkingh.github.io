@@ -215,12 +215,36 @@ canvas, svg { display: block; }
   /* The float runs on the compositor thread, so it stays smooth while the demos keep the main
      thread busy; will-change keeps one stable raster of the window while it moves. */
   will-change: transform;
-  animation: float var(--dur, 7s) cubic-bezier(.45, 0, .55, 1) var(--delay, 0s) infinite alternate;
+  animation: float calc(var(--dur, 7s) * 1.8) linear var(--delay, 0s) infinite;
 }
 .desk.ready .pw { visibility: visible; }
+/* Each window and tile drifts round a slow oval: up and down, with a little sway */
 @keyframes float {
-  from { transform: translate3d(0, calc(var(--amp, 6px) * -1), 0); }
-  to   { transform: translate3d(0, var(--amp, 6px), 0); }
+  0% { transform: translate3d(calc(var(--sway, 4px) * 0.0000), calc(var(--amp, 10px) * -1.0000), 0); }
+  4.167% { transform: translate3d(calc(var(--sway, 4px) * 0.2588), calc(var(--amp, 10px) * -0.9659), 0); }
+  8.333% { transform: translate3d(calc(var(--sway, 4px) * 0.5000), calc(var(--amp, 10px) * -0.8660), 0); }
+  12.5% { transform: translate3d(calc(var(--sway, 4px) * 0.7071), calc(var(--amp, 10px) * -0.7071), 0); }
+  16.667% { transform: translate3d(calc(var(--sway, 4px) * 0.8660), calc(var(--amp, 10px) * -0.5000), 0); }
+  20.833% { transform: translate3d(calc(var(--sway, 4px) * 0.9659), calc(var(--amp, 10px) * -0.2588), 0); }
+  25% { transform: translate3d(calc(var(--sway, 4px) * 1.0000), calc(var(--amp, 10px) * -0.0000), 0); }
+  29.167% { transform: translate3d(calc(var(--sway, 4px) * 0.9659), calc(var(--amp, 10px) * 0.2588), 0); }
+  33.333% { transform: translate3d(calc(var(--sway, 4px) * 0.8660), calc(var(--amp, 10px) * 0.5000), 0); }
+  37.5% { transform: translate3d(calc(var(--sway, 4px) * 0.7071), calc(var(--amp, 10px) * 0.7071), 0); }
+  41.667% { transform: translate3d(calc(var(--sway, 4px) * 0.5000), calc(var(--amp, 10px) * 0.8660), 0); }
+  45.833% { transform: translate3d(calc(var(--sway, 4px) * 0.2588), calc(var(--amp, 10px) * 0.9659), 0); }
+  50% { transform: translate3d(calc(var(--sway, 4px) * 0.0000), calc(var(--amp, 10px) * 1.0000), 0); }
+  54.167% { transform: translate3d(calc(var(--sway, 4px) * -0.2588), calc(var(--amp, 10px) * 0.9659), 0); }
+  58.333% { transform: translate3d(calc(var(--sway, 4px) * -0.5000), calc(var(--amp, 10px) * 0.8660), 0); }
+  62.5% { transform: translate3d(calc(var(--sway, 4px) * -0.7071), calc(var(--amp, 10px) * 0.7071), 0); }
+  66.667% { transform: translate3d(calc(var(--sway, 4px) * -0.8660), calc(var(--amp, 10px) * 0.5000), 0); }
+  70.833% { transform: translate3d(calc(var(--sway, 4px) * -0.9659), calc(var(--amp, 10px) * 0.2588), 0); }
+  75% { transform: translate3d(calc(var(--sway, 4px) * -1.0000), calc(var(--amp, 10px) * 0.0000), 0); }
+  79.167% { transform: translate3d(calc(var(--sway, 4px) * -0.9659), calc(var(--amp, 10px) * -0.2588), 0); }
+  83.333% { transform: translate3d(calc(var(--sway, 4px) * -0.8660), calc(var(--amp, 10px) * -0.5000), 0); }
+  87.5% { transform: translate3d(calc(var(--sway, 4px) * -0.7071), calc(var(--amp, 10px) * -0.7071), 0); }
+  91.667% { transform: translate3d(calc(var(--sway, 4px) * -0.5000), calc(var(--amp, 10px) * -0.8660), 0); }
+  95.833% { transform: translate3d(calc(var(--sway, 4px) * -0.2588), calc(var(--amp, 10px) * -0.9659), 0); }
+  100% { transform: translate3d(calc(var(--sway, 4px) * -0.0000), calc(var(--amp, 10px) * -1.0000), 0); }
 }
 /* Small windows: the short title, no seal; tiny ones drop the caption too */
 @container (max-width: 300px) {
@@ -329,7 +353,7 @@ canvas, svg { display: block; }
 .fl-b {
   position: absolute; inset: 0;
   will-change: transform;
-  animation: float var(--dur, 7s) cubic-bezier(.45, 0, .55, 1) var(--delay, 0s) infinite alternate;
+  animation: float calc(var(--dur, 7s) * 1.8) linear var(--delay, 0s) infinite;
 }
 /* The tile: a small slab of security paper that turns slowly in space */
 .fl-o {
@@ -352,7 +376,7 @@ canvas, svg { display: block; }
 }
 .fl-o img { --lw: 60%; display: block; width: var(--lw); height: var(--lw); object-fit: contain; pointer-events: none; }
 .fl-l {
-  position: absolute; left: 50%; top: calc(100% + 12px); translate: -50% 0;
+  position: absolute; left: 50%; top: calc(100% + 18px); translate: -50% 0;
   display: inline-flex; align-items: center; gap: 6px;
   padding: 3px 10px 4px 9px; border: 1px solid var(--line-2); border-radius: 99px;
   background: var(--plate); box-shadow: 0 4px 10px -6px var(--sh-2);
@@ -709,7 +733,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 @media (max-width: 699.98px) {
   .win-d { display: none; }
   .win-btn .wb-l { display: none; }
-  .fl-l { font-size: 11px; padding: 2px 8px 3px 7px; gap: 5px; top: calc(100% + 9px); }
+  .fl-l { font-size: 11px; padding: 2px 8px 3px 7px; gap: 5px; top: calc(100% + 14px); }
   .copy { display: none; }
 }
 @media (max-width: 600px) {

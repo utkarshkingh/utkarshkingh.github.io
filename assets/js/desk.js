@@ -54,7 +54,8 @@
     el.querySelector('.fl-x').textContent = detail;
     el.style.setProperty('--dur', `${(5.5 + rnd(i, 1) * 4).toFixed(2)}s`);
     el.style.setProperty('--delay', `${(-rnd(i, 2) * 9).toFixed(2)}s`);
-    el.style.setProperty('--amp', `${(4 + rnd(i, 3) * 3.5).toFixed(1)}px`);
+    el.style.setProperty('--amp', `${(7 + rnd(i, 3) * 5).toFixed(1)}px`);
+    el.style.setProperty('--sway', `${((rnd(i, 6) - .5) * 12).toFixed(1)}px`);
     el.style.setProperty('--tilt', `${((rnd(i, 4) - .5) * 14).toFixed(1)}deg`);
     el.style.setProperty('--ry', `${(8 + rnd(i, 5) * 10).toFixed(1)}deg`);
     el._base = SIZES[i % SIZES.length];
@@ -92,7 +93,8 @@
     W = d.width; H = d.height;
     const phone = W < 700;
     const m = phone ? 12 : clamp(W * .022, 16, 40);
-    const top = phone ? 6 : 12, bottom = H - foot.offsetHeight - (phone ? 2 : 6);
+    // Room for the float, so nothing drifts under the top bar or onto the footer line
+    const top = phone ? 12 : 16, bottom = H - foot.offsetHeight - (phone ? 8 : 14);
     const text = textEls.map(e => relRect(e, phone ? 6 : 14));
     const BAR = 35, CAP = phone ? 0 : 31, gap = phone ? 12 : 22;
     const hOf = w => Math.round(BAR + (w - 2) * .625 + CAP + 2);
@@ -157,7 +159,7 @@
       el.hidden = false;
       el.style.width = el.style.height = `${s}px`;
       const lab = el.querySelector('.fl-l');
-      const bw = Math.max(s, lab.offsetWidth), bh = s + (phone ? 9 : 12) + lab.offsetHeight;
+      const bw = Math.max(s, lab.offsetWidth), bh = s + (phone ? 14 : 18) + lab.offsetHeight;
       let r = null;
       if (n < max) {
         for (const [fx, fy] of PTS) {
