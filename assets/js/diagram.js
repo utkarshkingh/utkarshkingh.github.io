@@ -73,6 +73,13 @@
     };
 
     const svg = $('dg-svg'), code = $('dg-code'), status = $('dg-status'), view = $('dg-view');
+    // The minimised window: the same diagram being read, and the newest lines of code, at full size
+    const dm = plate.closest('.pw') && plate.closest('.pw').querySelector('.dg-mini');
+    const msvg = dm && dm.querySelector('svg'), mcode = dm && dm.querySelector('.mi-code');
+    let mscan = null;
+    const markRead = sel => [svg, msvg].forEach(t => { const g = t && t.querySelector(sel); if (g) g.classList.add('read'); });
+    const readAll = () => [svg, msvg].forEach(t => t && t.querySelectorAll('.el, .flow').forEach(g => g.classList.add('read')));
+    const scans = f => [scanLine, mscan].forEach(l => l && f(l));
     // On narrow screens the diagram scrolls sideways; keep the part being read in view
     const follow = vx => {
       if (view.scrollWidth <= view.clientWidth + 2) return;
@@ -89,12 +96,12 @@
       return { pts: [[a.x + aw, a.y], [b.x, a.y], [b.x, b.y - dir * bh]], vertical: false };
     }
 
-    function drawDiagram(d) {
-      svg.replaceChildren();
+    function drawInto(target, d) {
+      target.replaceChildren();
       const byId = Object.fromEntries(d.nodes.map(n => [n.id, n]));
       d.flows.forEach(([s, t, name], i) => {
         const a = byId[s], b = byId[t], { pts, vertical } = route(a, b);
-        const g = el('g', { class: 'flow', 'data-ref': `f${i + 1}` }, svg);
+        const g = el('g', { class: 'flow', 'data-ref': `f${i + 1}` }, target);
         el('path', { class: 'fl', d: 'M' + pts.map(p => p.join(',')).join('L') }, g);
         const [x2, y2] = pts[pts.length - 1], [x1, y1] = pts[pts.length - 2];
         const ang = Math.atan2(y2 - y1, x2 - x1), L = 8, W = 4;
@@ -110,7 +117,7 @@
         }
       });
       d.nodes.forEach(n => {
-        const g = el('g', { class: `el ${n.type === 'endEvent' ? 'end' : ''}`, 'data-ref': n.id }, svg);
+        const g = el('g', { class: `el ${n.type === 'endEvent' ? 'end' : ''}`, 'data-ref': n.id }, target);
         if (isTask(n.type)) {
           el('rect', { class: 'shape', x: n.x - TW / 2, y: n.y - TH / 2, width: TW, height: TH, rx: 8 }, g);
           const lines = wrap(n.name);
@@ -142,7 +149,12 @@
           t.textContent = n.name;
         }
       });
-      scanLine = el('line', { class: 'scan', x1: 0, x2: 0, y1: 8, y2: 292 }, svg);
+      return el('line', { class: 'scan', x1: 0, x2: 0, y1: 8, y2: 292 }, target);
+    }
+
+    function drawDiagram(d) {
+      scanLine = drawInto(svg, d);
+      mscan = msvg ? drawInto(msvg, d) : null;
     }
 
     // Code lines as structured tokens, rendered with highlighting
@@ -187,6 +199,12 @@
       if (animate) s.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 260, easing: 'linear' });
       code.appendChild(s);
       code.scrollTop = code.scrollHeight;
+      if (mcode) {
+        const m = s.cloneNode(true);
+        mcode.appendChild(m);
+        while (mcode.children.length > 4) mcode.firstElementChild.remove();
+        if (animate) m.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 260, easing: 'linear' });
+      }
     }
 
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -195,6 +213,7 @@
       cur = i;
       drawDiagram(d);
       code.replaceChildren();
+      if (mcode) mcode.replaceChildren();
       const nodeCount = d.nodes.length, flowCount = d.flows.length;
       const done = () => {
         status.innerHTML = `<span><b>Well-formed BPMN 2.0</b>: ${nodeCount} elements, ${flowCount} flows</span><button class="btn" type="button" id="dg-copy">Copy code</button>`;
@@ -208,25 +227,25 @@
       };
       if (!anim) {
         L.forEach(l => emit(l, false));
-        svg.querySelectorAll('.el, .flow').forEach(g => g.classList.add('read'));
+        readAll();
         done();
         return;
       }
       status.textContent = 'Reading the diagram';
       const head = L.slice(0, 6), nodes = L.filter(l => l.ref && !l.flow), flows = L.filter(l => l.flow), tail = L.slice(-2);
       for (const l of head) { emit(l, true); await wait(70); if (id !== runId) return; }
-      scanLine.classList.add('on');
+      scans(l => l.classList.add('on'));
       const T = 2300, t0 = performance.now();
       let k = 0;
       await new Promise(res => {
         const f = now => {
           if (id !== runId) return res();
           const p = Math.min(1, (now - t0) / T), x = p * 760;
-          scanLine.setAttribute('x1', x); scanLine.setAttribute('x2', x);
+          scans(l => { l.setAttribute('x1', x); l.setAttribute('x2', x); });
           follow(x);
           while (k < nodes.length && nodes[k].at <= x) {
             emit(nodes[k], true);
-            svg.querySelector(`.el[data-ref="${nodes[k].ref}"]`).classList.add('read');
+            markRead(`.el[data-ref="${nodes[k].ref}"]`);
             k++;
           }
           if (p < 1) requestAnimationFrame(f); else res();
@@ -234,12 +253,12 @@
         requestAnimationFrame(f);
       });
       if (id !== runId) return;
-      scanLine.classList.remove('on');
+      scans(l => l.classList.remove('on'));
       follow(0);
       status.textContent = 'Connecting the flows';
       for (const l of flows) {
         emit(l, true);
-        svg.querySelector(`.flow[data-ref="${l.ref}"]`).classList.add('read');
+        markRead(`.flow[data-ref="${l.ref}"]`);
         await wait(170); if (id !== runId) return;
       }
       for (const l of tail) { emit(l, true); await wait(70); if (id !== runId) return; }
@@ -294,7 +313,7 @@
       const d = D[0];
       drawDiagram(d);
       lines(d).forEach(l => emit(l, false));
-      svg.querySelectorAll('.el, .flow').forEach(g => g.classList.add('read'));
+      readAll();
     }
     let played = false;
     live(plate, v => { if (v && !played) { played = true; read(0); } });

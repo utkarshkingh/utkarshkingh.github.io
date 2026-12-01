@@ -47,6 +47,11 @@
     const compact1 = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
     const list = $('fx-alerts'), rateEl = $('fx-rate'), flagEl = $('fx-flag');
     const pEl = $('fx-p'), rEl = $('fx-r'), range = $('fx-thr'), out = $('fx-thr-o'), dist = $('fx-dist');
+    // The minimised window shows the same live numbers, the newest alert and a small pipeline,
+    // all drawn at full size so they stay sharp
+    const mini = plate.closest('.pw') && plate.closest('.pw').querySelector('.fx-mini');
+    const mq = sel => mini && mini.querySelector(sel);
+    const mRate = mq('[data-fx=rate]'), mFlag = mq('[data-fx=flag]'), mAlert = mq('.mi-alert'), mcv = mq('canvas');
 
     /* Latest alerts */
     const alerts = [];
@@ -61,10 +66,21 @@
       li.title = `Fraud score ${t.s.toFixed(2)}`;
       return li;
     };
+    const miniAlert = (t, fresh) => {
+      if (!mAlert || !t) return;
+      const chip = document.createElement('span'), m = document.createElement('span'), a = document.createElement('span');
+      chip.className = `chip ${t.p ? 'fraud' : 'fa'}`;
+      chip.textContent = t.p ? PAT[t.p] : 'False alarm';
+      m.className = 'm'; m.textContent = t.m;
+      a.className = 'a'; a.textContent = money.format(t.amt);
+      mAlert.replaceChildren(chip, m, a);
+      if (fresh && !reduced()) { mAlert.classList.remove('new'); void mAlert.offsetWidth; mAlert.classList.add('new'); }
+    };
     function seedAlerts() {
       alerts.length = 0;
       for (let i = sample.length - 1; i >= 0 && alerts.length < SHOW; i--) if (sample[i].s >= thr) alerts.push(sample[i]);
       list.replaceChildren(...alerts.map(t => row(t, false)));
+      miniAlert(alerts[0], false);
     }
     function pushAlert(t) {
       alerts.unshift(t);
@@ -73,6 +89,7 @@
       list.prepend(li);
       while (list.children.length > SHOW) list.lastElementChild.remove();
       if (li.classList.contains('new')) requestAnimationFrame(() => requestAnimationFrame(() => li.classList.remove('new')));
+      miniAlert(t, true);
     }
 
     /* Catch rate and alert quality over the scored sample */
@@ -141,6 +158,7 @@
     function showRate() {
       rateEl.textContent = compact.format(rate);
       flagEl.textContent = compact1.format(rate * flaggedShare);
+      if (mRate) { mRate.textContent = rateEl.textContent; mFlag.textContent = flagEl.textContent; }
     }
 
     /* The pipeline: connectors, arrowheads and a particle stream drawn behind the cards */
@@ -223,6 +241,59 @@
         x.beginPath(); x.arc(X, Y, p.f ? 2.4 : 1.4, 0, Math.PI * 2); x.fill();
       }
     }
+    /* The small pipeline in the minimised window */
+    const mparts = [];
+    let mAcc = 0;
+    const NODES = ['Payments', 'Kafka', 'XGBoost'], OUTS = ['Approved', 'Fraud alert'];
+    function miniRender(dt) {
+      if (!mcv) return;
+      const { x, w, h } = fit(mcv);
+      if (w < 2 || h < 2) return;
+      const line = css('--line'), ink = css('--ink'), ink3 = css('--ink-3'), rose = css('--rose'), plateC = css('--plate');
+      const small = w < 240;
+      if (dt) {
+        mAcc += dt * (small ? 28 : 52);
+        while (mAcc >= 1) { mAcc--; mparts.push({ s: 0, v: .5 + Math.random() * .2, j: (Math.random() - .5) * h * .18, f: Math.random() < .04 }); }
+        for (const p of mparts) p.s += p.v * dt * (p.s >= 1 ? 1.4 : 1);
+        for (let i = mparts.length - 1; i >= 0; i--) if (mparts[i].s >= 2) mparts.splice(i, 1);
+      }
+      x.clearRect(0, 0, w, h);
+      x.font = '600 11px Archivo, system-ui, sans-serif';
+      const PH = small ? 8 : 20, pw = t => small ? 8 : Math.ceil(x.measureText(t).width) + 16;
+      const wo = Math.max(...OUTS.map(pw)), y0 = Math.round(h * .5), yo = Math.round(h * .22), ya = Math.round(h * .78);
+      // Three stages spaced evenly between the left edge and the fork to the two outcomes
+      const xe = w - wo - 1, ws = NODES.map(pw), gap = (xe - 1 - ws[0] - ws[1] - ws[2]) / 3;
+      const xs = 1 + ws[0] / 2, xk = xs + ws[0] / 2 + gap + ws[1] / 2, xx = xk + ws[1] / 2 + gap + ws[2] / 2;
+      const route = p => {
+        if (p.s < 1) return [xs + (xx - xs) * p.s, y0 + p.j * (1 - p.s * .7)];
+        const t = Math.min(1, p.s - 1), ye = p.f ? ya : yo, mx = (xx + xe) / 2;
+        return bez([xx, y0], [mx, y0], [mx, ye], [xe + wo / 2, ye], t);
+      };
+      x.lineWidth = 1;
+      x.strokeStyle = line;
+      x.beginPath(); x.moveTo(xs, y0); x.lineTo(xx, y0);
+      x.moveTo(xx, y0); x.bezierCurveTo((xx + xe) / 2, y0, (xx + xe) / 2, yo, xe, yo); x.stroke();
+      x.strokeStyle = color(rose, .55);
+      x.beginPath(); x.moveTo(xx, y0); x.bezierCurveTo((xx + xe) / 2, y0, (xx + xe) / 2, ya, xe, ya); x.stroke();
+      const legit = color(ink3, .6);
+      for (const p of mparts) {
+        const [X, Y] = route(p);
+        x.fillStyle = p.f ? rose : legit;
+        x.beginPath(); x.arc(X, Y, p.f ? 2.2 : 1.3, 0, Math.PI * 2); x.fill();
+      }
+      const pill = (cx, cy, label, alert) => {
+        const W2 = pw(label);
+        x.beginPath(); x.roundRect(Math.round(cx - W2 / 2) + .5, Math.round(cy - PH / 2) + .5, W2 - 1, PH - 1, PH / 2);
+        x.fillStyle = plateC; x.fill();
+        x.strokeStyle = alert ? color(rose, .6) : line; x.stroke();
+        if (small) return;
+        x.fillStyle = alert ? rose : ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(label, Math.round(cx), Math.round(cy) + .5);
+      };
+      pill(xs, y0, NODES[0]); pill(xk, y0, NODES[1]); pill(xx, y0, NODES[2]);
+      pill(xe + wo / 2, yo, OUTS[0]); pill(xe + wo / 2, ya, OUTS[1], true);
+    }
+
     function color(c, a) { x0.fillStyle = c; const v = x0.fillStyle; return v.startsWith('#') ? v + Math.round(a * 255).toString(16).padStart(2, '0') : v.replace(/rgba?\(([^)]+)\)/, (m, g) => `rgba(${g.split(',').slice(0, 3).join(',')},${a})`); }
     const x0 = document.createElement('canvas').getContext('2d');
 
@@ -242,6 +313,7 @@
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].s >= 2) parts.splice(i, 1);
       dash += dt * 14;
       render(now);
+      miniRender(dt);
       raf = requestAnimationFrame(step);
     }
     function loop() {
@@ -276,13 +348,16 @@
     const ro = new ResizeObserver(() => { geom(); render(); drawDist(); });
     ro.observe(flow);
     ro.observe(dist);
-    onTheme(() => { render(); drawDist(); });
+    if (mcv) new ResizeObserver(() => miniRender(0)).observe(mcv);
+    onTheme(() => { render(); drawDist(); miniRender(0); });
 
     label();
     setThr(.6);
     geom();
     // A still frame of the stream for reduced motion or before it starts
     for (let i = 0; i < 70; i++) parts.push({ s: Math.random() * 2, v: .3, j: (Math.random() - .5) * 14, f: Math.random() < .035 });
+    for (let i = 0; i < 46; i++) mparts.push({ s: Math.random() * 2, v: .55, j: (Math.random() - .5) * 12, f: Math.random() < .04 });
     render();
+    miniRender(0);
   }
 }

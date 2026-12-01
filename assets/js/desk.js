@@ -80,14 +80,18 @@
     const r = el.getBoundingClientRect(), d = desk.getBoundingClientRect();
     return { x: r.left - d.left - pad, y: r.top - d.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad };
   };
-  // Resting spot plus float and depth offsets, always on whole pixels. Sliding text by fractions
-  // of a pixel on its own layer is what made the labels shimmer and the windows look soft.
+  // The resting spot sits on whole pixels (left/top); the float and depth offsets are a sub-pixel
+  // translate set from script on every frame. A script-set 2D translate is repainted at its exact
+  // position each frame, so motion is continuous and text stays sharp. (CSS animations instead
+  // slide a cached image of the text by fractions of a pixel, which is what shimmered.)
   const paint = el => {
     const p = pos.get(el);
     if (!p) return;
-    const x = Math.round(p.x + el._ox), y = Math.round(p.y + el._oy);
-    if (x !== el._lx) { el._lx = x; el.style.left = `${x}px`; }
-    if (y !== el._ly) { el._ly = y; el.style.top = `${y}px`; }
+    const lx = Math.round(p.x), ly = Math.round(p.y);
+    if (lx !== el._lx) { el._lx = lx; el.style.left = `${lx}px`; }
+    if (ly !== el._ly) { el._ly = ly; el.style.top = `${ly}px`; }
+    const tx = p.x - lx + el._ox, ty = p.y - ly + el._oy;
+    el.style.translate = Math.abs(tx) + Math.abs(ty) < .01 ? '' : `${tx.toFixed(2)}px ${ty.toFixed(2)}px`;
   };
   const place = (el, x, y) => {
     const p = pos.get(el);
@@ -105,7 +109,6 @@
     const m = phone ? 12 : clamp(W * .022, 16, 40);
     const top = phone ? 6 : 12, bottom = H - foot.offsetHeight - (phone ? 2 : 6);
     const text = textEls.map(e => relRect(e, phone ? 6 : 14));
-    const SW = phone ? 560 : 960;
     const BAR = 35, CAP = phone ? 0 : 31, gap = phone ? 12 : 22;
     const hOf = w => Math.round(BAR + (w - 2) * .625 + CAP + 2);
 
@@ -154,7 +157,6 @@
     }
     for (const [el, r] of got) {
       el.style.width = `${Math.round(r.w)}px`;
-      el.querySelector('.stage').style.setProperty('--s', ((r.w - 2) / SW).toFixed(4));
       pos.set(el, { x: r.x, y: r.y, w: r.w, h: r.h });
       place(el, r.x, r.y);
     }

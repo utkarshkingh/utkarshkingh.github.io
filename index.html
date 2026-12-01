@@ -17,7 +17,7 @@
 <link rel="canonical" href="https://utkarshkingh.github.io/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css?v=20261201c">
+<link rel="stylesheet" href="assets/css/site.css?v=20261201e">
 </head>
 <body>
 <svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -89,6 +89,15 @@
       <button class="win-btn win-close" type="button" aria-label="Minimise"><svg aria-hidden="true"><use href="#i-min"/></svg><span class="wb-l">Minimise</span><kbd>Esc</kbd></button>
     </div>
     <div class="win-body">
+      <div class="mini fx-mini" aria-hidden="true">
+        <div class="mi-top">
+          <p class="mi-live"><span class="dot"></span>Live</p>
+          <p class="mi-n"><b data-fx="rate">1.20M</b><span>payments a second</span></p>
+          <p class="mi-n"><b class="rose" data-fx="flag">19K</b><span>flagged as fraud</span></p>
+        </div>
+        <canvas class="mi-cv"></canvas>
+        <p class="mi-alert"></p>
+      </div>
       <div class="stage" inert>
         <header class="p-head">
           <canvas class="seal" data-sig="fraud" aria-hidden="true"></canvas>
@@ -158,6 +167,14 @@
       <button class="win-btn win-close" type="button" aria-label="Minimise"><svg aria-hidden="true"><use href="#i-min"/></svg><span class="wb-l">Minimise</span><kbd>Esc</kbd></button>
     </div>
     <div class="win-body">
+      <div class="mini tr-mini" aria-hidden="true">
+        <div class="mi-top">
+          <p class="mi-k"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>Agent loop <span data-tr="day"></span></p>
+          <p class="mi-k"><b data-tr="eq">€100,000</b><small data-tr="ret" class="up">+0.0%</small></p>
+        </div>
+        <svg class="mi-chart"></svg>
+        <ol class="mi-steps"><li>Prices</li><li>Strategies</li><li>Decide</li><li>Order</li><li class="mi-dec"><b data-tr="dec" class="neutral">Wait</b></li></ol>
+      </div>
       <div class="stage" inert>
         <header class="p-head">
           <canvas class="seal" data-sig="trading" aria-hidden="true"></canvas>
@@ -236,6 +253,10 @@
       <button class="win-btn win-close" type="button" aria-label="Minimise"><svg aria-hidden="true"><use href="#i-min"/></svg><span class="wb-l">Minimise</span><kbd>Esc</kbd></button>
     </div>
     <div class="win-body">
+      <div class="mini dg-mini" aria-hidden="true">
+        <svg class="mi-dg" viewBox="0 0 760 300"></svg>
+        <pre class="mi-code"></pre>
+      </div>
       <div class="stage" inert>
         <header class="p-head">
           <canvas class="seal" data-sig="diagram" aria-hidden="true"></canvas>
@@ -427,11 +448,11 @@
   </div>
 </section>
 
-<script src="assets/js/ta-core.js?v=20261201c" defer></script>
-<script src="assets/js/main.js?v=20261201c" defer></script>
-<script src="assets/js/desk.js?v=20261201c" defer></script>
-<script src="assets/js/fraud.js?v=20261201c" defer></script>
-<script src="assets/js/trading.js?v=20261201c" defer></script>
-<script src="assets/js/diagram.js?v=20261201c" defer></script>
+<script src="assets/js/ta-core.js?v=20261201e" defer></script>
+<script src="assets/js/main.js?v=20261201e" defer></script>
+<script src="assets/js/desk.js?v=20261201e" defer></script>
+<script src="assets/js/fraud.js?v=20261201e" defer></script>
+<script src="assets/js/trading.js?v=20261201e" defer></script>
+<script src="assets/js/diagram.js?v=20261201e" defer></script>
 </body>
 </html>

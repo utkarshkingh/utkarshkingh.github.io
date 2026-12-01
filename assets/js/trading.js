@@ -30,6 +30,16 @@
     const svg = $('tr-svg'), tip = $('tr-tip'), chartBox = $('tr-chart');
     const steps = [...$('tr-steps').children], algos = $('tr-algos');
     const playBtn = $('tr-play'), ticket = $('tr-ticket');
+    // The minimised window: the same replay as a small chart, the four steps and the decision,
+    // drawn at full size so they stay sharp
+    const tm = plate.closest('.pw') && plate.closest('.pw').querySelector('.tr-mini');
+    const mq = sel => tm && tm.querySelector(sel);
+    const msvg = mq('.mi-chart'), mDay = mq('[data-tr=day]'), mEq = mq('[data-tr=eq]'), mRet = mq('[data-tr=ret]'), mDec = mq('[data-tr=dec]');
+    const mSteps = tm ? [...tm.querySelectorAll('.mi-steps li:not(.mi-dec)')] : [];
+    const setDec = (w, c) => {
+      $('tr-dec').textContent = w; $('tr-dec').className = c;
+      if (mDec) { mDec.textContent = w; mDec.className = c; }
+    };
 
     algos.innerHTML = STRATS.map(([k, n, a]) => `<li><span>${n}<small>${a}</small></span><span class="sig neutral" data-k="${k}">Neutral</span></li>`).join('');
     const sigEls = [...algos.querySelectorAll('.sig')];
@@ -54,7 +64,41 @@
 
     /* ---------- Chart: candles up to the current day ---------- */
     let geo = null;
+    function drawMini(upto) {
+      if (!msvg || !res) return;
+      const W = msvg.clientWidth, H = msvg.clientHeight;
+      if (!W || !H) return;
+      // A window of the last SHOWN days ending today, so the small chart is always full and scrolls
+      const s0 = Math.max(0, upto - SHOWN + 1), view = bars.slice(s0, upto + 1), k = view.length - 1;
+      const d = dayOf(upto), p = d ? d.pos : null;
+      const e21 = res.last.a.series.e21.slice(s0, upto + 1);
+      let hi = Math.max(...view.map(b => b.h)), lo = Math.min(...view.map(b => b.l));
+      if (p) { hi = Math.max(hi, p.target); lo = Math.min(lo, p.stop); }
+      const pad = (hi - lo) * .06; hi += pad; lo -= pad;
+      const slot = W / SHOWN, bw = Math.max(1, Math.round(slot * .6));
+      const X = i => Math.round((i + .5) * slot) + .5, Y = v => 2 + ((hi - v) / (hi - lo)) * (H - 4);
+      let g = '';
+      if (p) {
+        const x0 = X(Math.max(0, p.i - s0)), x1 = X(k);
+        g += `<rect x="${x0}" y="${Y(p.target)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.entry) - Y(p.target)}" fill="var(--blue-soft)"/>` +
+          `<rect x="${x0}" y="${Y(p.entry)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.stop) - Y(p.entry)}" fill="var(--rose-soft)"/>`;
+      }
+      for (let i = 0; i <= k; i++) {
+        const b = view[i], up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)', x = X(i), yo = Y(b.o), yc = Y(b.c);
+        g += `<line x1="${x}" x2="${x}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}"/>` +
+          `<rect x="${x - .5 - Math.floor(bw / 2)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}"/>`;
+      }
+      g += `<path d="${e21.slice(0, k + 1).map((v, i) => `${i ? 'L' : 'M'}${X(i)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.2" opacity=".7"/>`;
+      res.orders.filter(o => o.status === 'Filled' && o.t >= s0 && o.t <= upto).forEach(o => {
+        const x = X(o.t - s0), b = bars[o.t];
+        g += o.side === 'Buy'
+          ? `<path d="M${x},${(Y(b.l) + 4).toFixed(1)}l4,6.5h-8z" fill="var(--blue)"/>`
+          : `<path d="M${x},${(Y(b.h) - 4).toFixed(1)}l4,-6.5h-8z" fill="var(--rose)"/>`;
+      });
+      msvg.innerHTML = g;
+    }
     function drawChart(upto) {
+      drawMini(upto);
       const W = svg.clientWidth, H = svg.clientHeight;
       if (!W || !H || !res) return;
       const n = bars.length, s0 = n - SHOWN, view = bars.slice(s0);
@@ -139,6 +183,7 @@
       $('tr-eq').textContent = eur0.format(eq);
       $('tr-ret').textContent = pct(eq / start - 1);
       $('tr-ret').className = eq >= start ? 'up' : 'dn';
+      if (mEq) { mEq.textContent = eur0.format(eq); mRet.textContent = pct(eq / start - 1); mRet.className = eq >= start ? 'up' : 'dn'; }
       const closed = res.trades.filter(x => x.exitT <= upto), won = closed.filter(x => x.ret > 0).length;
       $('tr-mkt').textContent = closed.length ? `${closed.length} closed, ${won} won` : 'None closed yet';
       $('tr-hold').textContent = d.pos ? `${int.format(d.pos.qty)} shares` : 'Cash only';
@@ -159,7 +204,10 @@
     }
 
     /* ---------- The agent panel for one day ---------- */
-    const mark = (i, s) => { steps[i].classList.remove('run', 'done'); if (s) steps[i].classList.add(s); };
+    const mark = (i, s) => {
+      steps[i].classList.remove('run', 'done'); if (s) steps[i].classList.add(s);
+      if (mSteps[i]) mSteps[i].className = s || '';
+    };
     const show = (i, on) => steps[i].classList.toggle('in', on);
     function recFor(d) {
       const kinds = d.acts.map(a => a.kind);
@@ -198,6 +246,7 @@
     }
     function setDay(t) {
       $('tr-day').textContent = t === bars.length - 1 ? `${dateFmt.format(dates[t])}, latest close` : dateFmt.format(dates[t]);
+      if (mDay) mDay.textContent = dateFmt.format(dates[t]);
       $('tr-prog').style.width = `${((t - FROM + 1) / (bars.length - FROM)) * 100}%`;
     }
     function fullDay(d) {
@@ -206,7 +255,7 @@
       $('tr-s1').textContent = s1; $('tr-s3').textContent = s3; $('tr-s4').textContent = s4;
       sigEls.forEach(el => { const v = d.signals[el.dataset.k]; el.className = `sig ${v} on`; el.textContent = LABEL[v]; });
       const [w, c] = recFor(d);
-      $('tr-dec').textContent = w; $('tr-dec').className = c;
+      setDec(w, c);
       steps.forEach((_, i) => { show(i, true); mark(i, 'done'); });
       $('tr-rec').classList.add('in');
       renderTicket(d);
@@ -258,7 +307,7 @@
           await wait(480 * k); if (id !== runId) return;
           mark(2, 'done');
           const [w, c] = recFor(d);
-          $('tr-dec').textContent = w; $('tr-dec').className = c;
+          setDec(w, c);
           $('tr-rec').classList.add('in');
           // 4 place or manage orders
           $('tr-s4').textContent = s4; show(3, true); mark(3, 'run');
@@ -312,6 +361,7 @@
     });
     const ro = new ResizeObserver(() => drawChart(cur));
     ro.observe(svg);
+    if (msvg) ro.observe(msvg);
     onTheme(() => drawChart(cur));
     window.addEventListener('viewchange', () => requestAnimationFrame(() => drawChart(cur)));
   }
