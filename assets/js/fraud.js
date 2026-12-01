@@ -288,7 +288,7 @@
         x.strokeStyle = alert ? color(rose, .6) : line; x.stroke();
         if (small) return;
         x.fillStyle = alert ? rose : ink; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(label, Math.round(cx), Math.round(cy) + .5);
+        x.fillText(label, Math.round(cx), Math.round(cy));
       };
       pill(xs, y0, NODES[0]); pill(xk, y0, NODES[1]); pill(xx, y0, NODES[2]);
       pill(xe + wo / 2, yo, OUTS[0]); pill(xe + wo / 2, ya, OUTS[1], true);

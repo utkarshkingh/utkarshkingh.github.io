@@ -63,7 +63,6 @@
     return el;
   });
   // What moves for the pointer depth: the whole window, or just a tile's logo (its label stays put)
-  pws.forEach(w => { w._depth = 7; w._mv = w; });
   meds.forEach(md => { md._mv = md.querySelector('.fl-b'); });
 
   /* ---------- Layout ---------- */
@@ -75,14 +74,19 @@
     const r = el.getBoundingClientRect(), d = desk.getBoundingClientRect();
     return { x: r.left - d.left - pad, y: r.top - d.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad };
   };
-  // Resting spots sit on whole pixels, so everything is sharp when it settles. The float itself is a
-  // CSS animation on the compositor (see site.css): it keeps running smoothly however busy the demos
-  // keep the main thread, which a requestAnimationFrame loop cannot promise.
+  // Everything rests on whole device pixels: text drawn at a fraction of a pixel is never sharp
+  const snap = v => { const d = window.devicePixelRatio || 1; return Math.round(v * d) / d; };
   const place = (el, x, y) => {
     const p = pos.get(el);
     p.x = x; p.y = y;
-    el.style.left = `${Math.round(x)}px`;
-    el.style.top = `${Math.round(y)}px`;
+    el.style.left = `${snap(x)}px`;
+    el.style.top = `${snap(y)}px`;
+  };
+  // A tile's name is centred under it on a whole pixel (centring with translate(-50%) can land on
+  // half a pixel and soften the text); re-centred when the hover detail widens it
+  const centreLabel = md => {
+    const lab = md.querySelector('.fl-l');
+    lab.style.left = `${snap((md.offsetWidth - lab.offsetWidth) / 2)}px`;
   };
   // Low-discrepancy points spread the medallions evenly, the same way on every visit
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -172,6 +176,7 @@
       n++;
       taken.push(r);
       el._depth = s / 5;
+      centreLabel(el);
       const x = r.x + (bw - s) / 2;
       pos.set(el, { x, y: r.y, w: s, h: bh });
       place(el, x, r.y);
@@ -222,6 +227,7 @@
           if (Math.hypot(dx, dy) < 5) return;
           dragging = true;
           el.classList.add('drag');
+          if (el._fy !== undefined) holdGlide(el);
           front(el);
         }
         const b = bounds(el);
@@ -238,6 +244,7 @@
         removeEventListener('pointercancel', up);
         if (!dragging) { if (ev.type === 'pointerup') onTap(); return; }
         el.classList.remove('drag');
+        if (el._fy !== undefined) queueGlide(el, 1200);
         tidy.hidden = false;
         const speed = Math.hypot(vx, vy);
         if (!reduced() && ev.type === 'pointerup' && ev.timeStamp - lt < 90 && speed > .15) {
@@ -276,7 +283,7 @@
     pcx += (ptx - pcx) * k;
     pcy += (pty - pcy) * k;
     for (const el of pos.keys()) {
-      if (el.classList.contains('drag')) continue;
+      if (!el._mv || el.classList.contains('drag')) continue;
       const dp = el._depth || 6;
       el._mv.style.translate = `${(-pcx * dp).toFixed(2)}px ${(-pcy * dp).toFixed(2)}px`;
     }
@@ -320,7 +327,48 @@
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) hot(w.dataset.sig); });
     b.addEventListener('blur', () => hot(null));
   });
-  meds.forEach(md => hoverable(md, md.dataset.sig));
+  meds.forEach(md => {
+    hoverable(md, md.dataset.sig);
+    md.addEventListener('pointerenter', () => centreLabel(md));
+    md.addEventListener('pointerleave', () => centreLabel(md));
+  });
+
+  /* ---------- Windows: glide, then settle sharp ---------- */
+  // A window carries text, and text on a moving GPU layer is drawn from one cached image slid by
+  // fractions of a pixel (Chromium keeps the first raster for the whole animation), which softens it.
+  // So each window drifts in a slow eased glide on the compositor, then comes to rest on a whole
+  // device pixel and drops its layer, where the browser redraws the text at full sharpness.
+  // The skill tiles carry no text, so they float continuously (site.css).
+  const glideOk = () => !reduced() && !open && !document.hidden;
+  function holdGlide(w) {
+    clearTimeout(w._gt);
+    if (w._ga) {
+      w._fy = snap(new DOMMatrixReadOnly(getComputedStyle(w).transform).m42);
+      w._ga.cancel(); w._ga = null;
+      w.style.transform = w._fy ? `translate(0, ${w._fy}px)` : '';
+      w.style.willChange = '';
+    }
+  }
+  function queueGlide(w, wait) {
+    clearTimeout(w._gt);
+    w._gt = setTimeout(() => glide1(w), wait);
+  }
+  function glide1(w) {
+    if (!glideOk() || w.classList.contains('drag')) { queueGlide(w, 1500); return; }
+    const amp = parseFloat(w.style.getPropertyValue('--amp')) || 11;
+    const to = snap(w._dir * amp * (.7 + Math.random() * .3)), from = w._fy;
+    w._dir = -w._dir;
+    w.style.willChange = 'transform';
+    w.style.transform = `translate(0, ${to}px)`;
+    w._ga = w.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: `translate3d(0, ${to}px, 0)` }],
+      { duration: 2800 + Math.random() * 1200, easing: 'cubic-bezier(.45, 0, .55, 1)' });
+    w._ga.onfinish = () => {
+      w._ga = null; w._fy = to;
+      w.style.willChange = '';
+      queueGlide(w, 1300 + Math.random() * 1700);
+    };
+  }
+  pws.forEach((w, i) => { w._fy = 0; w._dir = i % 2 ? 1 : -1; });
 
   /* ---------- Open, maximise, minimise, close ---------- */
   let open = null, pushed = false, busy = false, lastFocus = null, keys = false;
@@ -437,5 +485,9 @@
     });
   }
   route(false);
+  pws.forEach((w, i) => queueGlide(w, 300 + i * 700));
+  window.addEventListener('viewchange', e => {
+    pws.forEach(w => { if (e.detail === 'projects') { if (!w._ga) queueGlide(w, 900); } else holdGlide(w); });
+  });
   if (document.fonts) document.fonts.ready.then(() => { if (tidy.hidden) layout(); });
 }
