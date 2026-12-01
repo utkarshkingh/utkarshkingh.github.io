@@ -1,6 +1,6 @@
 # utkarshkingh.github.io
 
-Personal site for Utkarsh Singh: **Projects** (default), **Resume** and **Contact** pages, with live in-browser demos:
+Personal site for Utkarsh Singh. Everything fits on one screen with no scrolling. The projects float on the desk as small live windows that you can drag, throw and maximise, with engraved medallions for the tools behind them drifting in between. **Resume**, **Contact** and **More work** open as windows over the desk. Each window has its own link (`#fraud`, `#trading`, `#diagram`, `#resume`, `#contact`, `#more`), and Back or Esc closes it. The live in-browser demos:
 
 - **Real-time fraud detection**: the Kafka → Spark + XGBoost → alerts pipeline with Airflow and MLflow retraining, a simulated load of about a million payments a second, latest alerts and an adjustable alert threshold.
 - **Agentic trading bot**: the agent loop replayed day by day (get prices, run five strategies, decide, place the order) with candlesticks, buy and sell markers, target and stop-loss, order tickets and an order book in euros; the repo's strategies, price levels, stop-loss and position sizing ported to JavaScript.
@@ -28,7 +28,8 @@ The site goes live at https://utkarshkingh.github.io within a minute or two.
 ```
 index.html
 assets/css/site.css
-assets/js/main.js       pages, clock, guilloche band, cursor loupe, seals, resume
+assets/js/main.js       clock, guilloche band, cursor loupe, seals, resume
+assets/js/desk.js       one-screen desk: window layout, medallions, drag, parallax, maximise, routing
 assets/js/ta-core.js    trading port: indicators, ensemble, risk, levels, sizing, paper trading
 assets/js/fraud.js      fraud stream demo
 assets/js/trading.js    trading agent demo

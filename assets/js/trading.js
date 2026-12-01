@@ -3,7 +3,7 @@
    day by day: it gets the prices, runs the strategies, decides, and places or manages orders. */
 {
   'use strict';
-  const { seen, onTheme, reduced } = window.UK;
+  const { live, onTheme, reduced } = window.UK;
   const $ = id => document.getElementById(id);
   const plate = $('tr');
   if (plate && window.TA) {
@@ -302,14 +302,14 @@
       playing = !playing; label();
     });
 
-    // Start on the finished picture; the loop begins once the plate is in view.
+    // Start on the finished picture; the loop begins once the window can be seen.
     compute();
     showFinal();
     let started = false;
-    seen(plate, v => {
+    live(plate, v => {
       visible = v; label();
       if (v && !started && playing) { started = true; restart(false); }
-    }, '-15% 0px');
+    });
     const ro = new ResizeObserver(() => drawChart(cur));
     ro.observe(svg);
     onTheme(() => drawChart(cur));

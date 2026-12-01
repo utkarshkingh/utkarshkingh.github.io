@@ -1,4 +1,4 @@
-/* Shared helpers, pages, the guilloche band, seals and the resume. */
+/* Shared helpers, the guilloche band, seals and the resume. */
 window.UK = (() => {
   'use strict';
   const root = document.documentElement;
@@ -9,14 +9,28 @@ window.UK = (() => {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fire);
   new MutationObserver(fire).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
+  // Layout size, not on-screen size: the demos also draw inside scaled, tilted mini windows
   const fit = c => {
-    const r = c.getBoundingClientRect();
+    const rw = c.clientWidth, rh = c.clientHeight;
     const d = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+    const w = Math.max(1, Math.round(rw * d)), h = Math.max(1, Math.round(rh * d));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const x = c.getContext('2d');
     x.setTransform(d, 0, 0, d, 0, 0);
-    return { x, w: r.width, h: r.height };
+    return { x, w: rw, h: rh };
+  };
+
+  // What is showing: 'projects' (the desk) or the id of the open window or page.
+  // desk.js announces changes with a 'viewchange' event.
+  let view = 'projects';
+  const lives = new Set();
+  window.addEventListener('viewchange', e => { view = e.detail; lives.forEach(f => f()); });
+  // cb(true) while el can be seen: its window is on the desk with nothing open, or maximised
+  const live = (el, cb) => {
+    const win = el.closest('.pw');
+    const f = () => cb(view === 'projects' || (!!win && view === win.id));
+    lives.add(f);
+    f();
   };
 
   // Runs cb(true/false) as el enters or leaves the viewport
@@ -43,7 +57,8 @@ window.UK = (() => {
   };
 
   return {
-    root, css, fit, seen, rosette,
+    root, css, fit, seen, live, rosette,
+    view: () => view,
     reduced: () => rm.matches,
     onTheme: f => fns.add(f),
     num: new Intl.NumberFormat('en-US'),
@@ -53,44 +68,8 @@ window.UK = (() => {
 
 {
   'use strict';
-  const { css, fit, seen, onTheme, reduced, clamp, rosette } = window.UK;
+  const { css, fit, seen, onTheme, reduced, clamp, rosette, view } = window.UK;
   const $ = id => document.getElementById(id);
-
-  /* ---------- Pages: projects, resume, contact ---------- */
-  const VIEWS = ['projects', 'resume', 'contact'];
-  const views = [...document.querySelectorAll('.view')];
-  const tabs = [...document.querySelectorAll('.tabs a')];
-  let current = null;
-  function route() {
-    const h = decodeURIComponent(location.hash.slice(1));
-    const v = VIEWS.includes(h) ? h : 'projects';
-    if (v !== current) {
-      views.forEach(el => {
-        const on = el.dataset.view === v;
-        el.hidden = !on;
-        el.classList.remove('enter');
-        if (on && current && !reduced()) { void el.offsetWidth; el.classList.add('enter'); }
-      });
-      tabs.forEach(a => (a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-      const first = current === null;
-      current = v;
-      document.title = v === 'projects' ? 'Utkarsh Singh, AI engineer' : `${v[0].toUpperCase() + v.slice(1)}, Utkarsh Singh`;
-      window.dispatchEvent(new CustomEvent('viewchange', { detail: v }));
-      if (!first && (VIEWS.includes(h) || !h)) window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-    if (!VIEWS.includes(h) && h) {
-      const el = document.getElementById(h);
-      if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' }));
-    }
-  }
-  window.addEventListener('hashchange', route);
-  route();
-
-  /* ---------- Navigation state ---------- */
-  const nav = $('nav');
-  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
 
   /* ---------- Local time ---------- */
   const clock = $('clock');
@@ -259,7 +238,7 @@ window.UK = (() => {
       ph1 += dt * .05; ph2 -= dt * .035; ph3 += dt * .02;
     }
     draw(now);
-    if (onScreen && current === 'projects' && !document.hidden && (!reduced() || moving)) raf = requestAnimationFrame(frame);
+    if (onScreen && view() === 'projects' && !document.hidden && (!reduced() || moving)) raf = requestAnimationFrame(frame);
   }
   const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
@@ -269,7 +248,7 @@ window.UK = (() => {
   window.addEventListener('viewchange', e => { if (e.detail === 'projects') start(); });
   onTheme(() => { readColours(); if (!raf) draw(performance.now()); });
 
-  const hero = document.querySelector('.hero');
+  const hero = $('desk');
   hero.addEventListener('pointermove', e => {
     const r = canvas.getBoundingClientRect();
     tx = clamp((e.clientX - r.left) / r.width - .5, -.5, .5);
@@ -283,20 +262,13 @@ window.UK = (() => {
   });
   hero.addEventListener('pointerleave', () => { tx = 0; ty = 0; lens.ts = 0; start(); });
 
-  const tocLinks = document.querySelectorAll('.toc a');
-  const setSig = name => {
-    target = SIG[name] || SIG.base;
-    tocLinks.forEach(a => a.classList.toggle('on', a.dataset.sig === name));
+  // The band re-engraves itself for the project under the pointer (desk.js calls this)
+  window.UK.sig = name => {
+    const next = SIG[name] || SIG.base;
+    if (next === target) return;
+    target = next;
     start();
   };
-  // Hover previews are for a mouse; a tap on a phone just scrolls to the project
-  tocLinks.forEach(a => {
-    a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setSig(a.dataset.sig); });
-    a.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setSig('base'); });
-    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) setSig(a.dataset.sig); });
-    a.addEventListener('blur', () => setSig('base'));
-    a.addEventListener('click', () => { setSig('base'); a.blur(); });
-  });
 
   t0 = performance.now();
   start();
@@ -339,7 +311,7 @@ window.UK = (() => {
   const big = document.querySelector('.big-seal');
   if (big && fine.matches) {
     document.addEventListener('pointermove', e => {
-      if (current !== 'contact' || reduced()) return;
+      if (view() !== 'contact' || reduced()) return;
       const r = big.getBoundingClientRect();
       const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
       big.style.transform = `rotate(${(a * 180) / Math.PI / 3}deg)`;
@@ -387,7 +359,7 @@ window.UK = (() => {
       img.src = m.dataset.logo;
     });
   };
-  if (current === 'resume') loadLogos();
+  if (view() === 'resume') loadLogos();
   window.addEventListener('viewchange', e => { if (e.detail === 'resume') loadLogos(); });
 
   const months = s => {

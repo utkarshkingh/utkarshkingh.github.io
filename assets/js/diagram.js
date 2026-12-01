@@ -3,7 +3,7 @@
    fine-tuned model performs from an image. */
 {
   'use strict';
-  const { seen, reduced } = window.UK;
+  const { live, view: shown, reduced } = window.UK;
   const $ = id => document.getElementById(id);
   const plate = $('dg');
   if (plate) {
@@ -76,7 +76,7 @@
     // On narrow screens the diagram scrolls sideways; keep the part being read in view
     const follow = vx => {
       if (view.scrollWidth <= view.clientWidth + 2) return;
-      const px = (vx / 760) * svg.getBoundingClientRect().width;
+      const px = (vx / 760) * (svg.clientWidth || svg.getBoundingClientRect().width);
       view.scrollLeft = px - view.clientWidth / 2;
     };
     let cur = 0, runId = 0, scanLine = null;
@@ -204,6 +204,7 @@
           catch (err) { b.textContent = 'Copy not available'; }
           setTimeout(() => { b.textContent = 'Copy code'; }, 2000);
         });
+        cycle();
       };
       if (!anim) {
         L.forEach(l => emit(l, false));
@@ -270,13 +271,25 @@
     });
     code.addEventListener('pointerleave', () => hot(null));
 
-    plate.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => {
-      plate.querySelectorAll('[data-d]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      read(+b.dataset.d);
-    }));
+    const pick = i => {
+      plate.querySelectorAll('[data-d]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.d === i)));
+      read(i);
+    };
+    plate.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => pick(+b.dataset.d)));
     $('dg-replay').addEventListener('click', () => read(cur));
 
-    // Show the finished result first, then play the reading once it scrolls into view
+    // While minimised on the desk the window keeps reading the next diagram, so it always shows
+    // something happening. Once maximised it stays on whatever the visitor is looking at.
+    let cycleT = 0;
+    function cycle() {
+      clearTimeout(cycleT);
+      cycleT = setTimeout(() => {
+        if (!reduced() && shown() === 'projects' && !document.hidden) pick((cur + 1) % D.length);
+        else cycle();
+      }, 4200);
+    }
+
+    // Show the finished result first, then play the reading once the window can be seen
     {
       const d = D[0];
       drawDiagram(d);
@@ -284,6 +297,6 @@
       svg.querySelectorAll('.el, .flow').forEach(g => g.classList.add('read'));
     }
     let played = false;
-    seen(plate, v => { if (v && !played) { played = true; read(0); } }, '-20% 0px');
+    live(plate, v => { if (v && !played) { played = true; read(0); } });
   }
 }

@@ -4,7 +4,7 @@
    follow producer/main.py; 0.60 is the threshold in inference/main.py. Scores are synthetic. */
 {
   'use strict';
-  const { css, fit, seen, onTheme, reduced, clamp } = window.UK;
+  const { css, fit, live: whenLive, onTheme, reduced, clamp } = window.UK;
   const $ = id => document.getElementById(id);
   const plate = $('fx');
   if (plate && window.TA) {
@@ -148,12 +148,17 @@
     const N = sel => flow.querySelector(sel);
     const nodes = { src: N('.n-src'), kafka: N('.n-kafka'), spark: N('.n-spark'), ok: N('.n-ok'), alert: N('.n-alert'), air: N('.n-air'), mlf: N('.n-mlf') };
     let G = null;
+    // Layout offsets, so the drawing stays right while the window is scaled or tilted
+    const off = el => {
+      let x = 0, y = 0;
+      for (let e = el; e && e !== flow; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+      return { x, y };
+    };
     function geom() {
-      const fr = flow.getBoundingClientRect();
       const b = {};
       for (const k in nodes) {
-        const r = nodes[k].getBoundingClientRect();
-        b[k] = { l: r.left - fr.left, r: r.right - fr.left, t: r.top - fr.top, b: r.bottom - fr.top, cx: r.left - fr.left + r.width / 2, cy: r.top - fr.top + r.height / 2 };
+        const n = nodes[k], o = off(n), w = n.offsetWidth, h = n.offsetHeight;
+        b[k] = { l: o.x, r: o.x + w, t: o.y, b: o.y + h, cx: o.x + w / 2, cy: o.y + h / 2 };
       }
       G = b;
     }
@@ -265,7 +270,7 @@
       live.classList.toggle('on', running);
     };
     btn.addEventListener('click', () => { running = !running; label(); loop(); if (!running) render(); });
-    seen(plate, v => { visible = v; if (v) { geom(); loop(); } }, '0px');
+    whenLive(plate, v => { visible = v; if (v) { geom(); loop(); } });
     document.addEventListener('visibilitychange', loop);
     window.addEventListener('viewchange', () => requestAnimationFrame(() => { geom(); render(); drawDist(); }));
     const ro = new ResizeObserver(() => { geom(); render(); drawDist(); });
