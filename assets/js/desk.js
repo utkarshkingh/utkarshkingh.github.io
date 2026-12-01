@@ -1,5 +1,5 @@
 /* The desk: everything on one screen. The three projects float as small live windows that can be
-   dragged, thrown and maximised; engraved medallions for the tools behind them drift in between.
+   dragged, thrown and maximised; engraved medallions for the main skills from the resume drift in between.
    Also routes #fraud, #trading, #diagram, #resume, #contact and #more, so Back closes what's open. */
 {
   'use strict';
@@ -16,44 +16,47 @@
   const TITLES = { fraud: 'Real-time fraud detection', trading: 'Agentic trading bot', diagram: 'Diagram to code', resume: 'Resume', contact: 'Contact', more: 'More work' };
   const ease = 'cubic-bezier(.2, .7, .2, 1)';
 
-  /* ---------- Medallions: the tools behind each project, engraved like the seals ---------- */
-  const NS = 'http://www.w3.org/2000/svg';
-  const RQ = {
-    fraud:   { p1: 9, p2: 18, a: .55, b: .45, d: .2 },
-    trading: { p1: 5, p2: 15, a: .7,  b: .3,  d: .26 },
-    diagram: { p1: 8, p2: 8,  a: .5,  b: .5,  d: .34 },
-  };
-  const sprite = $('sprite');
-  for (const k in RQ) {
-    const s = document.createElementNS(NS, 'symbol');
-    s.id = `ros-${k}`;
-    s.setAttribute('viewBox', '0 0 52 52');
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', UK.rosette(26, 25, RQ[k], 8, 1, false)
-      .map(pts => 'M' + pts.filter((_, i) => i % 3 === 0).map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L') + 'Z').join(''));
-    s.appendChild(p);
-    sprite.appendChild(s);
-  }
-  // [icon, label, project, accent], interleaved so every project is represented when space is short
-  const ICONS = [
-    ['stream', 'Kafka', 'fraud'], ['candles', 'Market data', 'trading'], ['eye', 'Llama 3.2 Vision', 'diagram'],
-    ['alert', 'Fraud alerts', 'fraud', 1], ['loop', 'Agent loop', 'trading'], ['gateway', 'BPMN', 'diagram'],
-    ['cluster', 'Spark + XGBoost', 'fraud'], ['plug', 'Kite MCP', 'trading'], ['layers', 'LoRA adapters', 'diagram'],
-    ['schedule', 'Airflow', 'fraud'], ['card', 'Card payments', 'fraud'], ['registry', 'MLflow', 'fraud'],
+  /* ---------- The stack: original logos floating as small tiles, each with its name ---------- */
+  // Most important first; small screens show the first few.
+  // [logo file, name, detail shown on hover, the project it lights up with, logo scale]
+  const SKILLS = [
+    ['python', 'Python', 'SQL, PySpark, Pandas'],
+    ['langgraph', 'LangGraph', 'multi-agent workflows, A2A', 'trading', 1.35],
+    ['pytorch', 'PyTorch', 'Transformers, scikit-learn', 'diagram'],
+    ['azure', 'Azure', 'AI Foundry, Container Apps, Functions'],
+    ['docker', 'Docker', 'containers, CI/CD', 'fraud'],
+    ['mcp', 'MCP', 'tools for agents', 'trading'],
+    ['fastapi', 'FastAPI', 'APIs for agents and models', 'trading'],
+    ['huggingface', 'Hugging Face', 'LoRA, SFT, DPO, RLHF', 'diagram'],
+    ['kafka', 'Kafka', 'real-time streaming', 'fraud'],
+    ['langchain', 'LangChain', 'RAG, CrewAI', '', 1.35],
+    ['kubernetes', 'Kubernetes', 'deployment'],
+    ['mlflow', 'MLflow', 'model tracking, MLOps', 'fraud', 1.3],
+    ['terraform', 'Terraform', 'infrastructure as code'],
+    ['postgresql', 'PostgreSQL', 'pgvector, checkpointing'],
+    ['spark', 'Spark', 'PySpark, Databricks', 'fraud'],
+    ['react', 'React', 'Next.js, TypeScript', 'trading'],
+    ['airflow', 'Airflow', 'pipelines, daily retraining', 'fraud'],
+    ['opentelemetry', 'OpenTelemetry', 'LLM observability, Arize AI'],
+    ['typescript', 'TypeScript', 'React, Next.js'],
   ];
-  const SIZES = [56, 46, 62, 50, 44, 58, 48, 54, 42, 60, 46, 52];
+  const SIZES = [64, 54, 60, 52, 58, 50, 54, 60, 50, 56, 52, 58, 50, 54, 48, 52, 50, 48, 46];
   const rnd = (i, n) => { const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-  const meds = ICONS.map(([ic, label, sig, rose], i) => {
+  const meds = SKILLS.map(([file, name, detail, sig, scale], i) => {
     const el = document.createElement('div');
-    el.className = 'fl-i' + (rose ? ' rose' : '');
-    el.dataset.sig = sig;
-    el.innerHTML = `<svg viewBox="0 0 52 52"><circle class="m-o" cx="26" cy="26" r="25.3"/><use class="m-r" href="#ros-${sig}"/>` +
-      `<circle class="m-i" cx="26" cy="26" r="14"/><use class="m-c" href="#i-${ic}" x="16.5" y="16.5" width="19" height="19"/></svg><span class="fl-l"></span>`;
-    el.querySelector('.fl-l').textContent = label;
+    el.className = 'fl-i';
+    if (sig) el.dataset.sig = sig;
+    el.innerHTML = '<span class="fl-o"><img alt="" draggable="false" decoding="async"></span><span class="fl-l"><b></b><span class="fl-x"></span></span>';
+    const img = el.querySelector('img');
+    img.src = `assets/logos/stack/${file}.svg`;
+    if (scale) img.style.setProperty('--lw', `${Math.round(60 * scale)}%`);
+    el.querySelector('.fl-l b').textContent = name;
+    el.querySelector('.fl-x').textContent = detail;
     el.style.setProperty('--dur', `${(5.5 + rnd(i, 1) * 4).toFixed(2)}s`);
     el.style.setProperty('--delay', `${(-rnd(i, 2) * 9).toFixed(2)}s`);
-    el.style.setProperty('--amp', `${(5 + rnd(i, 3) * 7).toFixed(1)}px`);
-    el.style.setProperty('--tilt', `${((rnd(i, 4) - .5) * 18).toFixed(1)}deg`);
+    el.style.setProperty('--amp', `${(5 + rnd(i, 3) * 6).toFixed(1)}px`);
+    el.style.setProperty('--tilt', `${((rnd(i, 4) - .5) * 14).toFixed(1)}deg`);
+    el.style.setProperty('--ry', `${(8 + rnd(i, 5) * 10).toFixed(1)}deg`);
     el._base = SIZES[i % SIZES.length];
     floats.appendChild(el);
     return el;
@@ -116,8 +119,9 @@
       }
       return out;
     };
-    let w = phone ? Math.min(250, (W - 2 * m - 14) / 2) : clamp(W * .25, 250, 420);
-    if (!phone) w = Math.min(w, ((bottom - top) * .48 - BAR - CAP) / .625 + 2);
+    // 10% smaller than the first version: they read as windows on a desk, not panels
+    let w = phone ? Math.min(225, (W - 2 * m - 14) / 2 * .9) : clamp(W * .225, 225, 378);
+    if (!phone) w = Math.min(w, ((bottom - top) * .43 - BAR - CAP) / .625 + 2);
     let got = null;
     for (let i = 0; i < 14; i++) {
       if ((got = fitAll(w, hOf(w)))) break;
@@ -139,18 +143,22 @@
       place(el, r.x, r.y);
     }
 
-    // Medallions in the gaps, clear of the text and the windows
+    // Skill medallions in the gaps, clear of the text, the windows and each other's labels
     const taken = [...text, ...[...got.values()].map(r => grow(r, phone ? 6 : 14))];
-    const k = phone ? .7 : W < 1100 ? .84 : 1;
-    const max = phone ? 6 : W < 1100 ? 9 : 12;
-    const clear = phone ? 8 : 20;
+    const k = phone ? .7 : W < 1100 ? .84 : W >= 1400 ? 1.12 : 1;
+    const max = phone ? 6 : W < 1100 ? 10 : 14;
+    const clear = phone ? 6 : 14;
     let n = 0;
     meds.forEach(el => {
-      const s = Math.round(el._base * k), box = { w: s, h: s + (phone ? 20 : 26) };
+      const s = Math.round(el._base * k);
+      el.hidden = false;
+      el.style.width = el.style.height = `${s}px`;
+      const lab = el.querySelector('.fl-l');
+      const bw = Math.max(s, lab.offsetWidth), bh = s + 6 + lab.offsetHeight;
       let r = null;
       if (n < max) {
         for (const [fx, fy] of PTS) {
-          const c = { x: m + fx * (W - 2 * m - s), y: top + fy * (bottom - top - box.h), w: box.w, h: box.h };
+          const c = { x: m + fx * (W - 2 * m - bw), y: top + fy * (bottom - top - bh), w: bw, h: bh };
           if (!taken.some(t => hits(grow(c, clear), t))) { r = c; break; }
         }
       }
@@ -158,10 +166,10 @@
       if (!r) { pos.delete(el); return; }
       n++;
       taken.push(r);
-      el.style.width = el.style.height = `${s}px`;
-      el._depth = s / 2.6;
-      pos.set(el, { x: r.x, y: r.y, w: s, h: s });
-      place(el, r.x, r.y);
+      el._depth = s / 3.4;
+      const x = r.x + (bw - s) / 2;
+      pos.set(el, { x, y: r.y, w: s, h: bh });
+      place(el, x, r.y);
     });
   }
 
@@ -238,7 +246,8 @@
     });
   }
   pws.forEach(w => draggable(w, () => openView(w.id)));
-  meds.forEach(md => draggable(md, () => openView(md.dataset.sig)));
+  // A skill opens the project that used it, or the resume, where the full skills list is
+  meds.forEach(md => draggable(md, () => openView(md.dataset.sig || 'resume')));
 
   tidy.addEventListener('click', () => {
     [...glides.keys()].forEach(stopGlide);
@@ -253,8 +262,8 @@
   let ptx = 0, pty = 0, pcx = 0, pcy = 0, praf = 0;
   function parallax() {
     praf = 0;
-    pcx += (ptx - pcx) * .07;
-    pcy += (pty - pcy) * .07;
+    pcx += (ptx - pcx) * .03;
+    pcy += (pty - pcy) * .03;
     for (const el of pos.keys()) {
       if (el.classList.contains('drag')) continue;
       const dp = el._depth || 6;
@@ -275,9 +284,13 @@
     meds.forEach(md => md.classList.toggle('on', !!sig && md.dataset.sig === sig));
     pws.forEach(w => w.classList.toggle('hot', !!sig && w.dataset.sig === sig));
   };
+  // A short pause before reacting, so sweeping the pointer across the desk doesn't make the band
+  // re-engrave itself over and over
+  let hoverT = 0;
+  const hotSoon = sig => { clearTimeout(hoverT); hoverT = setTimeout(() => { if (!open) hot(sig); }, 160); };
   const hoverable = (el, sig) => {
-    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !open && !el.classList.contains('drag')) hot(sig); });
-    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hot(null); });
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !open && !el.classList.contains('drag')) hotSoon(sig || null); });
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hotSoon(null); });
   };
   pws.forEach(w => {
     hoverable(w, w.dataset.sig);

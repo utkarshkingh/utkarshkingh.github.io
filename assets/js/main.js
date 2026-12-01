@@ -186,7 +186,7 @@ window.UK = (() => {
     const tau = Math.PI * 2;
     const intro = reduced() ? 1 : (now - t0) / 1600;
     const s = sg;
-    const L = lens.s, sig2 = 2 * 62 * 62, mag = .62 * L;
+    const L = lens.s, sig2 = 2 * 62 * 62, mag = .45 * L;
     // Two families of lines whose phases run in opposite directions weave the lattice.
     for (const dir of [1, -1]) {
       for (let k = 0; k < K; k++) {
@@ -200,7 +200,7 @@ window.UK = (() => {
           const u = (X / w) * tau + drift;
           const env = 1 - s.e + s.e * Math.cos(s.n3 * u + ph3 + kk * .05);
           let y = cy + amp * (1 + py * .1) * env *
-            (s.a1 * Math.sin(s.n1 * u + ph1 + px * .9 + kk * s.d1) + s.a2 * Math.sin(s.n2 * u - ph2 + kk * s.d2)) / (s.a1 + s.a2);
+            (s.a1 * Math.sin(s.n1 * u + ph1 + px * .5 + kk * s.d1) + s.a2 * Math.sin(s.n2 * u - ph2 + kk * s.d2)) / (s.a1 + s.a2);
           let xx = X;
           if (L > .01) {
             // A loupe: lines swell away from the cursor, as under a magnifier
@@ -221,15 +221,17 @@ window.UK = (() => {
     const dt = Math.min(64, now - (last || now)) / 1000;
     last = now;
     let moving = false;
+    // Everything that follows the pointer eases in slowly, so the engraving drifts rather than jumps
     for (const k of KEYS) {
       const d = target[k] - sg[k];
-      if (Math.abs(d) > 1e-4) { sg[k] += d * Math.min(1, dt * 3.2); moving = true; } else sg[k] = target[k];
+      if (Math.abs(d) > 1e-4) { sg[k] += d * Math.min(1, dt * 1.2); moving = true; } else sg[k] = target[k];
     }
-    const e = Math.min(1, dt * 6);
-    px += (tx - px) * Math.min(1, dt * 2.5);
-    py += (ty - py) * Math.min(1, dt * 2.5);
+    const e = Math.min(1, dt * 2.4);
+    px += (tx - px) * Math.min(1, dt * .7);
+    py += (ty - py) * Math.min(1, dt * .7);
+    if (Math.abs(tx - px) + Math.abs(ty - py) > .002) moving = true;
     lens.x += (lens.tx - lens.x) * e; lens.y += (lens.ty - lens.y) * e;
-    lens.s += (lens.ts - lens.s) * Math.min(1, dt * 5);
+    lens.s += (lens.ts - lens.s) * Math.min(1, dt * 2);
     if (Math.abs(lens.ts - lens.s) > .005 || Math.abs(lens.tx - lens.x) > .5) moving = true;
     // The whole engraving travels right to left at a steady pace, and slowly re-weaves itself
     if (!reduced()) {
