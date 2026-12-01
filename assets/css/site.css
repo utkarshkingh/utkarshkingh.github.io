@@ -147,15 +147,14 @@ canvas, svg { display: block; }
 /* ---------- Navigation ---------- */
 .nav { position: relative; z-index: 20; flex: none; background: var(--paper); }
 .nav-in { display: flex; align-items: center; gap: 24px; min-height: 60px; }
-.brand { font-weight: 620; font-stretch: 112%; text-decoration: none; letter-spacing: -.01em; margin-right: auto; padding-block: 10px; white-space: nowrap; }
-.tabs { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 4px; margin-left: auto; }
 .tabs a { position: relative; display: flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink-2); padding: 0 12px; font-size: 15px; transition: color .2s; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .tabs a:hover { color: var(--ink); } }
 .tabs a[aria-current=page] { color: var(--ink); font-weight: 560; }
 .tabs a[aria-current=page]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 7px; height: 2px; background: var(--ink); }
 .clock { font-size: 15px; color: var(--ink-2); white-space: nowrap; }
 @media (max-width: 720px) { .clock { display: none; } .nav-in { gap: 12px; } }
-@media (max-width: 420px) { .brand { font-size: 16px; } .tabs { gap: 0; } .tabs a { padding: 0 8px; } .tabs a[aria-current=page]::after { left: 8px; right: 8px; } }
+@media (max-width: 420px) { .tabs { gap: 0; } .tabs a { padding: 0 8px; } .tabs a[aria-current=page]::after { left: 8px; right: 8px; } }
 
 /* ---------- Desk: the one screen ---------- */
 .desk { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -210,7 +209,6 @@ canvas, svg { display: block; }
   --stage-w: 960px;
   position: absolute; left: 0; top: 0; z-index: 5; width: 360px;
   box-shadow: 0 1px 2px var(--sh-1), 0 18px 38px -20px var(--sh-2);
-  animation: bob var(--dur, 7s) ease-in-out var(--delay, 0s) infinite alternate;
   touch-action: none; user-select: none; -webkit-user-select: none;
   visibility: hidden;
   container-type: inline-size;
@@ -226,13 +224,9 @@ canvas, svg { display: block; }
   .t-s { display: inline; }
 }
 @container (max-width: 180px) { .win-d { display: none; } }
-@keyframes bob {
-  from { translate: 0 calc(var(--amp, 8px) * -1); rotate: calc(var(--tilt, 0deg) - .4deg); }
-  to   { translate: 0 var(--amp, 8px);            rotate: calc(var(--tilt, 0deg) + .4deg); }
-}
 .pw.hot { border-color: color-mix(in srgb, var(--blue) 55%, var(--line)); box-shadow: 0 1px 2px var(--sh-1), 0 24px 46px -20px var(--sh-2); }
 .pw.hot .win-t { color: var(--blue); }
-.pw.drag { animation-play-state: paused; box-shadow: 0 1px 2px var(--sh-1), 0 34px 60px -24px var(--sh-2); }
+.pw.drag { box-shadow: 0 1px 2px var(--sh-1), 0 34px 60px -24px var(--sh-2); }
 .pw:not(.max) .win-body { aspect-ratio: 16 / 10; }
 .pw:not(.max) .stage { width: var(--stage-w); transform: scale(var(--s, .36)); transform-origin: 0 0; pointer-events: none; }
 .pw:not(.max) :is(.p-head, .cap) { display: none; }
@@ -277,10 +271,8 @@ canvas, svg { display: block; }
 .fl-i {
   position: absolute; left: 0; top: 0; z-index: 3; width: 56px; height: 56px;
   pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; visibility: hidden;
-  animation: drift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite alternate;
 }
 .desk.ready .fl-i { visibility: visible; }
-@keyframes drift { from { translate: 0 calc(var(--amp, 8px) * -1); } to { translate: 0 var(--amp, 8px); } }
 /* The tile: a small slab of security paper that turns slowly in space */
 .fl-o {
   position: absolute; inset: 0; display: grid; place-items: center;
@@ -322,7 +314,7 @@ canvas, svg { display: block; }
 .fl-i.on .fl-l { border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2)); }
 .fl-i.on .fl-l::before { background: var(--rose); }
 .fl-i.on .fl-l b { color: var(--blue); }
-.fl-i.drag, .fl-i.drag .fl-o { animation-play-state: paused; }
+.fl-i.drag .fl-o { animation-play-state: paused; }
 
 /* ---------- Maximise and minimise ---------- */
 ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }

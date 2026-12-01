@@ -61,7 +61,15 @@
     floats.appendChild(el);
     return el;
   });
-  pws.forEach(w => { w._depth = 7; });
+  // Float settings: windows read theirs from the markup, tiles get theirs above
+  const num = (el, k, d) => parseFloat(el.style.getPropertyValue(k)) || d;
+  [...pws, ...meds].forEach(el => {
+    el._dur = num(el, '--dur', 7);
+    el._delay = num(el, '--delay', 0);
+    el._amp = num(el, '--amp', 7);
+    el._ox = 0; el._oy = 0;
+  });
+  pws.forEach(w => { w._depth = 7; w._amp = Math.min(w._amp, 6); });
 
   /* ---------- Layout ---------- */
   const pos = new Map();
@@ -72,11 +80,19 @@
     const r = el.getBoundingClientRect(), d = desk.getBoundingClientRect();
     return { x: r.left - d.left - pad, y: r.top - d.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad };
   };
+  // Resting spot plus float and depth offsets, always on whole pixels. Sliding text by fractions
+  // of a pixel on its own layer is what made the labels shimmer and the windows look soft.
+  const paint = el => {
+    const p = pos.get(el);
+    if (!p) return;
+    const x = Math.round(p.x + el._ox), y = Math.round(p.y + el._oy);
+    if (x !== el._lx) { el._lx = x; el.style.left = `${x}px`; }
+    if (y !== el._ly) { el._ly = y; el.style.top = `${y}px`; }
+  };
   const place = (el, x, y) => {
     const p = pos.get(el);
     p.x = x; p.y = y;
-    el.style.left = `${Math.round(x)}px`;
-    el.style.top = `${Math.round(y)}px`;
+    paint(el);
   };
   // Low-discrepancy points spread the medallions evenly, the same way on every visit
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -234,6 +250,11 @@
         if (!dragging) { if (ev.type === 'pointerup') onTap(); return; }
         el.classList.remove('drag');
         tidy.hidden = false;
+        // Fold the float offset into the resting spot, so it stays exactly where it was dropped
+        const dp = el._depth || 6, t = performance.now() / 1000, q = pos.get(el);
+        const ox = -pcx * dp, oy = reduced() ? 0 : el._amp * Math.sin((Math.PI * (t - el._delay)) / el._dur) - pcy * dp;
+        q.x += el._ox - ox; q.y += el._oy - oy;
+        el._ox = ox; el._oy = oy;
         const speed = Math.hypot(vx, vy);
         if (!reduced() && ev.type === 'pointerup' && ev.timeStamp - lt < 90 && speed > .15) {
           const c = Math.min(1, 2.6 / speed);
@@ -258,25 +279,31 @@
     desk.focus({ preventScroll: true });
   });
 
-  /* ---------- Depth: things drift against the pointer, nearer ones more ---------- */
-  let ptx = 0, pty = 0, pcx = 0, pcy = 0, praf = 0;
-  function parallax() {
-    praf = 0;
+  /* ---------- Motion: everything floats, and drifts against the pointer, nearer things more ---------- */
+  let ptx = 0, pty = 0, pcx = 0, pcy = 0, mraf = 0;
+  function motion(now) {
+    mraf = 0;
+    if (open || document.hidden || reduced()) return;
     pcx += (ptx - pcx) * .03;
     pcy += (pty - pcy) * .03;
+    const t = now / 1000;
     for (const el of pos.keys()) {
       if (el.classList.contains('drag')) continue;
       const dp = el._depth || 6;
-      el.style.transform = `translate3d(${(-pcx * dp).toFixed(2)}px, ${(-pcy * dp).toFixed(2)}px, 0)`;
+      el._ox = -pcx * dp;
+      el._oy = el._amp * Math.sin((Math.PI * (t - el._delay)) / el._dur) - pcy * dp;
+      paint(el);
     }
-    if (Math.abs(ptx - pcx) + Math.abs(pty - pcy) > .002) praf = requestAnimationFrame(parallax);
+    mraf = requestAnimationFrame(motion);
   }
+  const startMotion = () => { if (!mraf) mraf = requestAnimationFrame(motion); };
   desk.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || reduced() || open) return;
+    if (e.pointerType !== 'mouse') return;
     ptx = e.clientX / innerWidth - .5;
     pty = e.clientY / innerHeight - .5;
-    if (!praf) praf = requestAnimationFrame(parallax);
   });
+  document.addEventListener('visibilitychange', startMotion);
+  window.addEventListener('viewchange', e => { if (e.detail === 'projects') startMotion(); });
 
   /* ---------- Hover: a project, its medallions and the band light up together ---------- */
   const hot = sig => {
@@ -416,5 +443,6 @@
     });
   }
   route(false);
+  startMotion();
   if (document.fonts) document.fonts.ready.then(() => { if (tidy.hidden) layout(); });
 }
