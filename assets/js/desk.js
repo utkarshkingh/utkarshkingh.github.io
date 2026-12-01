@@ -46,7 +46,7 @@
     const el = document.createElement('div');
     el.className = 'fl-i';
     if (sig) el.dataset.sig = sig;
-    el.innerHTML = '<span class="fl-o"><img alt="" draggable="false" decoding="async"></span><span class="fl-l"><b></b><span class="fl-x"></span></span>';
+    el.innerHTML = '<span class="fl-b"><span class="fl-o"><img alt="" draggable="false" decoding="async"></span></span><span class="fl-l"><b></b><span class="fl-x"></span></span>';
     const img = el.querySelector('img');
     img.src = `assets/logos/stack/${file}.svg`;
     if (scale) img.style.setProperty('--lw', `${Math.round(60 * scale)}%`);
@@ -54,22 +54,16 @@
     el.querySelector('.fl-x').textContent = detail;
     el.style.setProperty('--dur', `${(5.5 + rnd(i, 1) * 4).toFixed(2)}s`);
     el.style.setProperty('--delay', `${(-rnd(i, 2) * 9).toFixed(2)}s`);
-    el.style.setProperty('--amp', `${(5 + rnd(i, 3) * 6).toFixed(1)}px`);
+    el.style.setProperty('--amp', `${(4 + rnd(i, 3) * 3.5).toFixed(1)}px`);
     el.style.setProperty('--tilt', `${((rnd(i, 4) - .5) * 14).toFixed(1)}deg`);
     el.style.setProperty('--ry', `${(8 + rnd(i, 5) * 10).toFixed(1)}deg`);
     el._base = SIZES[i % SIZES.length];
     floats.appendChild(el);
     return el;
   });
-  // Float settings: windows read theirs from the markup, tiles get theirs above
-  const num = (el, k, d) => parseFloat(el.style.getPropertyValue(k)) || d;
-  [...pws, ...meds].forEach(el => {
-    el._dur = num(el, '--dur', 7);
-    el._delay = num(el, '--delay', 0);
-    el._amp = num(el, '--amp', 7);
-    el._ox = 0; el._oy = 0;
-  });
-  pws.forEach(w => { w._depth = 7; w._amp = Math.min(w._amp, 6); });
+  // What moves for the pointer depth: the whole window, or just a tile's logo (its label stays put)
+  pws.forEach(w => { w._depth = 7; w._mv = w; });
+  meds.forEach(md => { md._mv = md.querySelector('.fl-b'); });
 
   /* ---------- Layout ---------- */
   const pos = new Map();
@@ -80,23 +74,14 @@
     const r = el.getBoundingClientRect(), d = desk.getBoundingClientRect();
     return { x: r.left - d.left - pad, y: r.top - d.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad };
   };
-  // The resting spot sits on whole pixels (left/top); the float and depth offsets are a sub-pixel
-  // translate set from script on every frame. A script-set 2D translate is repainted at its exact
-  // position each frame, so motion is continuous and text stays sharp. (CSS animations instead
-  // slide a cached image of the text by fractions of a pixel, which is what shimmered.)
-  const paint = el => {
-    const p = pos.get(el);
-    if (!p) return;
-    const lx = Math.round(p.x), ly = Math.round(p.y);
-    if (lx !== el._lx) { el._lx = lx; el.style.left = `${lx}px`; }
-    if (ly !== el._ly) { el._ly = ly; el.style.top = `${ly}px`; }
-    const tx = p.x - lx + el._ox, ty = p.y - ly + el._oy;
-    el.style.translate = Math.abs(tx) + Math.abs(ty) < .01 ? '' : `${tx.toFixed(2)}px ${ty.toFixed(2)}px`;
-  };
+  // Resting spots sit on whole pixels, so everything is sharp when it settles. The float itself is a
+  // CSS animation on the compositor (see site.css): it keeps running smoothly however busy the demos
+  // keep the main thread, which a requestAnimationFrame loop cannot promise.
   const place = (el, x, y) => {
     const p = pos.get(el);
     p.x = x; p.y = y;
-    paint(el);
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
   };
   // Low-discrepancy points spread the medallions evenly, the same way on every visit
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -172,7 +157,7 @@
       el.hidden = false;
       el.style.width = el.style.height = `${s}px`;
       const lab = el.querySelector('.fl-l');
-      const bw = Math.max(s, lab.offsetWidth), bh = s + 6 + lab.offsetHeight;
+      const bw = Math.max(s, lab.offsetWidth), bh = s + (phone ? 9 : 12) + lab.offsetHeight;
       let r = null;
       if (n < max) {
         for (const [fx, fy] of PTS) {
@@ -184,7 +169,7 @@
       if (!r) { pos.delete(el); return; }
       n++;
       taken.push(r);
-      el._depth = s / 3.4;
+      el._depth = s / 5;
       const x = r.x + (bw - s) / 2;
       pos.set(el, { x, y: r.y, w: s, h: bh });
       place(el, x, r.y);
@@ -252,11 +237,6 @@
         if (!dragging) { if (ev.type === 'pointerup') onTap(); return; }
         el.classList.remove('drag');
         tidy.hidden = false;
-        // Fold the float offset into the resting spot, so it stays exactly where it was dropped
-        const dp = el._depth || 6, t = performance.now() / 1000, q = pos.get(el);
-        const ox = -pcx * dp, oy = reduced() ? 0 : el._amp * Math.sin((Math.PI * (t - el._delay)) / el._dur) - pcy * dp;
-        q.x += el._ox - ox; q.y += el._oy - oy;
-        el._ox = ox; el._oy = oy;
         const speed = Math.hypot(vx, vy);
         if (!reduced() && ev.type === 'pointerup' && ev.timeStamp - lt < 90 && speed > .15) {
           const c = Math.min(1, 2.6 / speed);
@@ -281,31 +261,32 @@
     desk.focus({ preventScroll: true });
   });
 
-  /* ---------- Motion: everything floats, and drifts against the pointer, nearer things more ---------- */
-  let ptx = 0, pty = 0, pcx = 0, pcy = 0, mraf = 0;
-  function motion(now) {
-    mraf = 0;
-    if (open || document.hidden || reduced()) return;
-    pcx += (ptx - pcx) * .03;
-    pcy += (pty - pcy) * .03;
-    const t = now / 1000;
+  /* ---------- Depth: things drift against the pointer, nearer ones more ---------- */
+  // Runs only while the pointer moves and the drift settles. It writes `translate` on layers the
+  // browser already composites (will-change), so each frame is a GPU update with no repaint.
+  let ptx = 0, pty = 0, pcx = 0, pcy = 0, praf = 0, plast = 0;
+  function parallax(now) {
+    praf = 0;
+    if (open) return;
+    const dt = Math.min(64, now - (plast || now)) / 1000;
+    plast = now;
+    const k = 1 - Math.exp(-dt * 2.2);
+    pcx += (ptx - pcx) * k;
+    pcy += (pty - pcy) * k;
     for (const el of pos.keys()) {
       if (el.classList.contains('drag')) continue;
       const dp = el._depth || 6;
-      el._ox = -pcx * dp;
-      el._oy = el._amp * Math.sin((Math.PI * (t - el._delay)) / el._dur) - pcy * dp;
-      paint(el);
+      el._mv.style.translate = `${(-pcx * dp).toFixed(2)}px ${(-pcy * dp).toFixed(2)}px`;
     }
-    mraf = requestAnimationFrame(motion);
+    if (Math.abs(ptx - pcx) + Math.abs(pty - pcy) > .0005) praf = requestAnimationFrame(parallax);
+    else plast = 0;
   }
-  const startMotion = () => { if (!mraf) mraf = requestAnimationFrame(motion); };
   desk.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || reduced() || open) return;
     ptx = e.clientX / innerWidth - .5;
     pty = e.clientY / innerHeight - .5;
+    if (!praf) praf = requestAnimationFrame(parallax);
   });
-  document.addEventListener('visibilitychange', startMotion);
-  window.addEventListener('viewchange', e => { if (e.detail === 'projects') startMotion(); });
 
   /* ---------- Hover: a project, its medallions and the band light up together ---------- */
   const hot = sig => {
@@ -315,8 +296,17 @@
   };
   // A short pause before reacting, so sweeping the pointer across the desk doesn't make the band
   // re-engrave itself over and over
-  let hoverT = 0;
-  const hotSoon = sig => { clearTimeout(hoverT); hoverT = setTimeout(() => { if (!open) hot(sig); }, 160); };
+  let hoverT = 0, lastPX = -1, lastPY = -1;
+  addEventListener('pointermove', e => { lastPX = e.clientX; lastPY = e.clientY; }, { passive: true });
+  // Ignored while a window opens or closes: the zoom briefly takes the pointer off the window,
+  // and reacting to that would swap the band's engraving twice for nothing
+  const hotSoon = sig => { if (busy) return; clearTimeout(hoverT); hoverT = setTimeout(() => { if (!open && !busy) hot(sig); }, 160); };
+  // After a window closes, match the highlight to whatever is under the pointer now
+  const hotUnderPointer = () => {
+    if (open || lastPX < 0) return;
+    const el = document.elementFromPoint(lastPX, lastPY), t = el && el.closest('.pw, .fl-i');
+    hot(t ? t.dataset.sig || null : null);
+  };
   const hoverable = (el, sig) => {
     el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !open && !el.classList.contains('drag')) hotSoon(sig || null); });
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hotSoon(null); });
@@ -389,14 +379,14 @@
     const next = want();
     if (next === open) return;
     const prev = open;
-    hot(null);
+    clearTimeout(hoverT);
     const els = [prev, next].filter(Boolean).map($);
     if (animate && document.startViewTransition && !reduced()) {
       busy = true;
       els.forEach(el => { el.style.viewTransitionName = `vt-${el.id}`; });
       const t = document.startViewTransition(() => apply(next));
       t.updateCallbackDone.then(() => settleFocus(prev, next), () => {});
-      t.finished.finally(() => { els.forEach(el => { el.style.viewTransitionName = ''; }); busy = false; });
+      t.finished.finally(() => { els.forEach(el => { el.style.viewTransitionName = ''; }); busy = false; if (!next) hotUnderPointer(); });
     } else {
       apply(next);
       settleFocus(prev, next);
@@ -445,6 +435,5 @@
     });
   }
   route(false);
-  startMotion();
   if (document.fonts) document.fonts.ready.then(() => { if (tidy.hidden) layout(); });
 }

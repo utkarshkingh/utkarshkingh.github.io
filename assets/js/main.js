@@ -157,10 +157,10 @@ window.UK = (() => {
     trading: { n1: 2, n2: 5,  n3: 1, a1: .74, a2: .26, d1: .16,  d2: .11,  e: .42 },
     diagram: { n1: 4, n2: 9,  n3: 4, a1: .5,  a2: .5,  d1: .19,  d2: .19,  e: .16 },
   };
-  const KEYS = Object.keys(SIG.base);
   const canvas = $('band');
-  const sg = { ...SIG.base };
-  let target = SIG.base;
+  // Switching engraving crossfades from one lattice to the other. (Blending the frequencies instead
+  // sweeps every line sideways at a speed that grows with the drift, which read as the wave rushing.)
+  let from = SIG.base, to = SIG.base, mix = 1;
   let ph1 = 0, ph2 = 0, ph3 = 0, px = 0, py = 0, tx = 0, ty = 0, drift = 0;
   const lens = { x: 0, y: 0, tx: 0, ty: 0, s: 0, ts: 0 };
   let t0 = 0, last = 0, raf = 0, onScreen = true, colours = null;
@@ -168,24 +168,11 @@ window.UK = (() => {
   const readColours = () => { colours = { blue: css('--blue'), rose: css('--rose'), k: parseFloat(css('--band-k')) || 1 }; };
   readColours();
 
-  function draw(now) {
-    const { x, w, h } = fit(canvas);
-    if (w < 2) return;
-    x.clearRect(0, 0, w, h);
-    const grad = x.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, colours.blue);
-    grad.addColorStop(.36, colours.blue);
-    grad.addColorStop(.5, colours.rose);
-    grad.addColorStop(.64, colours.blue);
-    grad.addColorStop(1, colours.blue);
-    x.strokeStyle = grad;
-    x.lineWidth = w < 700 ? .6 : .7;
+  function lattice(x, w, h, s, fade, intro) {
     const K = w < 700 ? 20 : 26;
     const cy = h / 2, amp = h / 2 - 8;
-    const step = w > 1600 ? 3 : 2;
+    const step = w > 1100 ? 3 : 2;
     const tau = Math.PI * 2;
-    const intro = reduced() ? 1 : (now - t0) / 1600;
-    const s = sg;
     const L = lens.s, sig2 = 2 * 62 * 62, mag = .45 * L;
     // Two families of lines whose phases run in opposite directions weave the lattice.
     for (const dir of [1, -1]) {
@@ -194,7 +181,7 @@ window.UK = (() => {
         if (p <= 0) continue;
         const reach = w * (1 - (1 - p) ** 3);
         const kk = dir * k;
-        x.globalAlpha = Math.min(1, colours.k * (dir > 0 ? 1 : .55) * (.36 + .3 * ((k % 3) / 2)));
+        x.globalAlpha = fade * Math.min(1, colours.k * (dir > 0 ? 1 : .55) * (.36 + .3 * ((k % 3) / 2)));
         x.beginPath();
         for (let X = 0; X <= reach + step; X += step) {
           const u = (X / w) * tau + drift;
@@ -213,6 +200,24 @@ window.UK = (() => {
         x.stroke();
       }
     }
+  }
+
+  function draw(now) {
+    const { x, w, h } = fit(canvas);
+    if (w < 2) return;
+    x.clearRect(0, 0, w, h);
+    const grad = x.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, colours.blue);
+    grad.addColorStop(.36, colours.blue);
+    grad.addColorStop(.5, colours.rose);
+    grad.addColorStop(.64, colours.blue);
+    grad.addColorStop(1, colours.blue);
+    x.strokeStyle = grad;
+    x.lineWidth = w < 700 ? .6 : .7;
+    const intro = reduced() ? 1 : (now - t0) / 1600;
+    const m = mix * mix * (3 - 2 * mix);
+    if (m < 1) lattice(x, w, h, from, 1 - m, intro);
+    if (m > 0) lattice(x, w, h, to, m, intro);
     x.globalAlpha = 1;
   }
 
@@ -221,11 +226,8 @@ window.UK = (() => {
     const dt = Math.min(64, now - (last || now)) / 1000;
     last = now;
     let moving = false;
+    if (mix < 1) { mix = Math.min(1, mix + dt / 1.2); moving = true; }
     // Everything that follows the pointer eases in slowly, so the engraving drifts rather than jumps
-    for (const k of KEYS) {
-      const d = target[k] - sg[k];
-      if (Math.abs(d) > 1e-4) { sg[k] += d * Math.min(1, dt * 1.2); moving = true; } else sg[k] = target[k];
-    }
     const e = Math.min(1, dt * 2.4);
     px += (tx - px) * Math.min(1, dt * .7);
     py += (ty - py) * Math.min(1, dt * .7);
@@ -233,10 +235,11 @@ window.UK = (() => {
     lens.x += (lens.tx - lens.x) * e; lens.y += (lens.ty - lens.y) * e;
     lens.s += (lens.ts - lens.s) * Math.min(1, dt * 2);
     if (Math.abs(lens.ts - lens.s) > .005 || Math.abs(lens.tx - lens.x) > .5) moving = true;
-    // The whole engraving travels right to left at a steady pace, and slowly re-weaves itself
+    // The whole engraving travels right to left at a steady pace, and slowly re-weaves itself.
+    // Every frequency is a whole number, so the drift can wrap at a full turn without a seam.
     if (!reduced()) {
       const w = canvas.clientWidth || 1200;
-      drift += dt * (46 / w) * Math.PI * 2;
+      drift = (drift + dt * (46 / w) * Math.PI * 2) % (Math.PI * 2);
       ph1 += dt * .05; ph2 -= dt * .035; ph3 += dt * .02;
     }
     draw(now);
@@ -267,8 +270,10 @@ window.UK = (() => {
   // The band re-engraves itself for the project under the pointer (desk.js calls this)
   window.UK.sig = name => {
     const next = SIG[name] || SIG.base;
-    if (next === target) return;
-    target = next;
+    if (next === to) return;
+    if (mix >= .5) from = to;
+    to = next;
+    mix = 0;
     start();
   };
 

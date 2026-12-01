@@ -3,7 +3,7 @@
    day by day: it gets the prices, runs the strategies, decides, and places or manages orders. */
 {
   'use strict';
-  const { live, onTheme, reduced } = window.UK;
+  const { live, onTheme, reduced, css, fit } = window.UK;
   const $ = id => document.getElementById(id);
   const plate = $('tr');
   if (plate && window.TA) {
@@ -34,7 +34,7 @@
     // drawn at full size so they stay sharp
     const tm = plate.closest('.pw') && plate.closest('.pw').querySelector('.tr-mini');
     const mq = sel => tm && tm.querySelector(sel);
-    const msvg = mq('.mi-chart'), mDay = mq('[data-tr=day]'), mEq = mq('[data-tr=eq]'), mRet = mq('[data-tr=ret]'), mDec = mq('[data-tr=dec]');
+    const mcv = mq('.mi-chart'), mDay = mq('[data-tr=day]'), mEq = mq('[data-tr=eq]'), mRet = mq('[data-tr=ret]'), mDec = mq('[data-tr=dec]');
     const mSteps = tm ? [...tm.querySelectorAll('.mi-steps li:not(.mi-dec)')] : [];
     const setDec = (w, c) => {
       $('tr-dec').textContent = w; $('tr-dec').className = c;
@@ -64,38 +64,78 @@
 
     /* ---------- Chart: candles up to the current day ---------- */
     let geo = null;
+    // The small chart scrolls continuously: each new day eases in over about a third of a second,
+    // and the price range eases with it, so the replay reads as one smooth flow rather than steps.
+    let mAt = -1, mTo = -1, mHi = 0, mLo = 0, mraf = 0, mLast = 0;
     function drawMini(upto) {
-      if (!msvg || !res) return;
-      const W = msvg.clientWidth, H = msvg.clientHeight;
-      if (!W || !H) return;
-      // A window of the last SHOWN days ending today, so the small chart is always full and scrolls
-      const s0 = Math.max(0, upto - SHOWN + 1), view = bars.slice(s0, upto + 1), k = view.length - 1;
-      const d = dayOf(upto), p = d ? d.pos : null;
-      const e21 = res.last.a.series.e21.slice(s0, upto + 1);
-      let hi = Math.max(...view.map(b => b.h)), lo = Math.min(...view.map(b => b.l));
+      if (!mcv || !res) return;
+      const jump = mAt < 0 || upto < mAt - .5 || upto - mAt > 20 || reduced();
+      mTo = upto;
+      if (jump) { mAt = upto; mHi = 0; }
+      if (!mraf) mraf = requestAnimationFrame(miniFrame);
+    }
+    function miniFrame(now) {
+      mraf = 0;
+      const dt = Math.min(64, now - (mLast || now)) / 1000;
+      mLast = now;
+      mAt += (mTo - mAt) * (1 - Math.exp(-dt * 7));
+      if (Math.abs(mTo - mAt) < .003) mAt = mTo;
+      const settled = paintMini(dt);
+      if ((mAt !== mTo || !settled) && visible && !document.hidden) mraf = requestAnimationFrame(miniFrame);
+      else mLast = 0;
+    }
+    function paintMini(dt) {
+      const { x, w, h } = fit(mcv);
+      if (w < 2 || h < 2) return true;
+      const end = mAt, last = Math.ceil(end - 1e-6), first = Math.max(0, Math.floor(end) - SHOWN);
+      const slot = w / SHOWN, bw = Math.max(1, slot * .6);
+      const X = t => w - (end - t + .5) * slot;
+      const d = dayOf(Math.min(bars.length - 1, Math.max(FROM, Math.round(end)))), p = d ? d.pos : null;
+      let hi = -Infinity, lo = Infinity;
+      for (let t = first; t <= last; t++) { hi = Math.max(hi, bars[t].h); lo = Math.min(lo, bars[t].l); }
       if (p) { hi = Math.max(hi, p.target); lo = Math.min(lo, p.stop); }
       const pad = (hi - lo) * .06; hi += pad; lo -= pad;
-      const slot = W / SHOWN, bw = Math.max(1, Math.round(slot * .6));
-      const X = i => Math.round((i + .5) * slot) + .5, Y = v => 2 + ((hi - v) / (hi - lo)) * (H - 4);
-      let g = '';
+      let settled = true;
+      if (!mHi || !dt) { mHi = hi; mLo = lo; } else {
+        const k = 1 - Math.exp(-dt * 5);
+        mHi += (hi - mHi) * k; mLo += (lo - mLo) * k;
+        if (Math.abs(hi - mHi) + Math.abs(lo - mLo) > (hi - lo) * .002) settled = false;
+      }
+      const Y = v => 3 + ((mHi - v) / (mHi - mLo)) * (h - 6);
+      const blue = css('--blue'), rose = css('--rose'), ink2 = css('--ink-2');
+      x.clearRect(0, 0, w, h);
       if (p) {
-        const x0 = X(Math.max(0, p.i - s0)), x1 = X(k);
-        g += `<rect x="${x0}" y="${Y(p.target)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.entry) - Y(p.target)}" fill="var(--blue-soft)"/>` +
-          `<rect x="${x0}" y="${Y(p.entry)}" width="${Math.max(2, x1 - x0)}" height="${Y(p.stop) - Y(p.entry)}" fill="var(--rose-soft)"/>`;
+        const x0 = Math.max(0, X(p.i)), x1 = X(end);
+        x.fillStyle = css('--blue-soft'); x.fillRect(x0, Y(p.target), x1 - x0, Y(p.entry) - Y(p.target));
+        x.fillStyle = css('--rose-soft'); x.fillRect(x0, Y(p.entry), x1 - x0, Y(p.stop) - Y(p.entry));
       }
-      for (let i = 0; i <= k; i++) {
-        const b = view[i], up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)', x = X(i), yo = Y(b.o), yc = Y(b.c);
-        g += `<line x1="${x}" x2="${x}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}"/>` +
-          `<rect x="${x - .5 - Math.floor(bw / 2)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}"/>`;
+      for (let t = first; t <= last; t++) {
+        const b = bars[t], up = b.c >= b.o, cx = X(t);
+        // the newest candle grows in as the day arrives
+        const grow = Math.min(1, Math.max(0, end - t + 1));
+        if (cx < -slot || grow <= 0) continue;
+        x.globalAlpha = .35 + .6 * grow;
+        x.fillStyle = x.strokeStyle = up ? blue : rose;
+        const mid = (Y(b.o) + Y(b.c)) / 2, yo = mid + (Y(b.o) - mid) * grow, yc = mid + (Y(b.c) - mid) * grow;
+        x.fillRect(cx - .5, mid + (Y(b.h) - mid) * grow, 1, (Y(b.l) - Y(b.h)) * grow);
+        x.fillRect(cx - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
       }
-      g += `<path d="${e21.slice(0, k + 1).map((v, i) => `${i ? 'L' : 'M'}${X(i)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.2" opacity=".7"/>`;
-      res.orders.filter(o => o.status === 'Filled' && o.t >= s0 && o.t <= upto).forEach(o => {
-        const x = X(o.t - s0), b = bars[o.t];
-        g += o.side === 'Buy'
-          ? `<path d="M${x},${(Y(b.l) + 4).toFixed(1)}l4,6.5h-8z" fill="var(--blue)"/>`
-          : `<path d="M${x},${(Y(b.h) - 4).toFixed(1)}l4,-6.5h-8z" fill="var(--rose)"/>`;
-      });
-      msvg.innerHTML = g;
+      x.globalAlpha = .7; x.strokeStyle = ink2; x.lineWidth = 1.2;
+      const e21 = res.last.a.series.e21;
+      x.beginPath();
+      for (let t = first; t <= last; t++) { const cx = X(Math.min(t, end)); t === first ? x.moveTo(cx, Y(e21[t])) : x.lineTo(cx, Y(e21[t])); }
+      x.stroke();
+      x.globalAlpha = 1;
+      for (const o of res.orders) {
+        if (o.status !== 'Filled' || o.t < first || o.t > end) continue;
+        const cx = X(o.t), b = bars[o.t], buy = o.side === 'Buy';
+        x.fillStyle = buy ? blue : rose;
+        x.beginPath();
+        if (buy) { const y = Y(b.l) + 4; x.moveTo(cx, y); x.lineTo(cx + 4, y + 6.5); x.lineTo(cx - 4, y + 6.5); }
+        else { const y = Y(b.h) - 4; x.moveTo(cx, y); x.lineTo(cx + 4, y - 6.5); x.lineTo(cx - 4, y - 6.5); }
+        x.fill();
+      }
+      return settled;
     }
     function drawChart(upto) {
       drawMini(upto);
@@ -128,8 +168,9 @@
       for (let i = 0; i <= k; i++) {
         const b = view[i], up = b.c >= b.o, col = up ? 'var(--blue)' : 'var(--rose)';
         const x = X(i), yo = Y(b.o), yc = Y(b.c);
+        if (i === k && !reduced()) g += '<g class="nc">';
         g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" stroke="${col}"/>` +
-          `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}" opacity="${up ? .9 : .85}"/>`;
+          `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(yo, yc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(yc - yo)).toFixed(1)}" fill="${col}" opacity="${up ? .9 : .85}"/>` + (i === k && !reduced() ? '</g>' : '');
       }
       g += `<path d="${e21.slice(0, k + 1).map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink-2)" stroke-width="1.3" opacity=".7"/>`;
       // now line
@@ -361,8 +402,8 @@
     });
     const ro = new ResizeObserver(() => drawChart(cur));
     ro.observe(svg);
-    if (msvg) ro.observe(msvg);
-    onTheme(() => drawChart(cur));
+    if (mcv) new ResizeObserver(() => { mHi = 0; paintMini(0); }).observe(mcv);
+    onTheme(() => { drawChart(cur); if (mcv) paintMini(0); });
     window.addEventListener('viewchange', () => requestAnimationFrame(() => drawChart(cur)));
   }
 }
